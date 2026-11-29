@@ -1,0 +1,23 @@
+{
+  "name": "hhp-findings-site",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26.13.1",
+    "pnpm": "12.23.0"
+  },
+  "scripts": {
+    "dev": "node scripts/astro.mjs dev",
+    "check": "node scripts/astro.mjs check",
+    "build": "node scripts/build.mjs",
+    "preview": "node node_modules/astro/bin/astro.mjs preview"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/node": "26.6.11",
+    "astro": "6.4.8",
+    "pagefind": "1.5.2",
+    "typescript": "6.0.3"
+  }
+}

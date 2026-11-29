@@ -1,0 +1,14 @@
+# Dependencies and package-manager state
+node_modules/
+.pnpm-store/
+
+# Astro and generated site output
+.astro/
+dist/
+/public/findings/
+
+# Generated TypeScript build metadata
+*.tsbuildinfo
+
+# Local test and coverage output
+coverage/

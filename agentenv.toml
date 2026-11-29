@@ -1,0 +1,97 @@
+# Example agentenv recipe, showing off the capabilities implemented as of
+# the MVP build (Codex target, repository tools, git and GitHub adapters).
+# Save as agentenv.toml at a repository root and adjust to taste; every
+# section below is optional except `schema`.
+schema = 1
+
+[repository]
+# Profiles gate `when.profiles` / `unless.profiles` conditions below; they
+# carry no meaning beyond that.
+profiles = ["go"]
+
+[management]
+state_file = ".agentenv/state.toml"
+lock_file = "agentenv.lock"
+generated_header = true
+# Reserved policy setting; automatic Git tracking/ignore insertion is not
+# implemented. Use explicit [[gitignore]] entries to generate ignore rules.
+generated_files = "commit"
+
+# Guidance fragments compose into each target's guidance output. Ordering is
+# deterministic: explicit priority (descending), then declaration order.
+[[guidance]]
+root = "guidance_loc"
+source = "preamble.md"
+priority = 100
+
+[[guidance]]
+root = "guidance_loc"
+source = "elements.md"
+priority = 80
+
+[[guidance]]
+root = "guidance_loc"
+source = "beads_rust.md"
+priority = 70
+
+[[guidance]]
+root = "guidance_loc"
+source = "beads_viewer.md"
+priority = 50
+
+[[guidance]]
+root = "guidance_loc"
+source = "landing_the_plane.md"
+priority = 30
+
+[[gitignore]]
+root = "gitignore_loc"
+source = "common.gitignore"
+
+[[gitignore]]
+source = "agentenv/site.gitignore"
+
+[[skills]]
+root = "skills_loc"
+source = "pty-subagents"
+
+[targets.codex]
+enabled = true
+guidance_output = "AGENTS.md"
+skills_output = ".agents/skills"
+
+[targets.claude]
+enabled = true
+guidance_output = "CLAUDE.md"
+skills_output = ".claude/skills"
+
+[[tools]]
+name = "br"
+policy = "init-if-missing"
+
+[[tools]]
+name = "elr"
+policy = "init-if-missing"
+
+[git]
+policy = "init-if-missing"
+primary_remote = "origin"
+default_branch = "main"
+
+[forge]
+provider = "github"
+repository = "mlmcconnell1/agentenv"
+policy = "check-only"
+allow_create = false
+
+[forge.github]
+visibility = "private"
+issues = true
+wiki = false
+delete_branch_on_merge = true
+merge_methods = ["squash", "rebase"]
+
+[checks]
+fail_on_drift = true
+reject_absolute_sources = true
+reject_secrets = true

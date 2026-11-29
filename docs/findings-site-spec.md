@@ -1,0 +1,589 @@
+# Target spec: HHP-Lab public findings site
+
+Revision: 2
+Status: target specification for implementation
+Depends on: `docs/results-publication-spec.md` (rev 3), the publication package contract
+Repository: new, separate repo (working name `hhp-findings-site`)
+
+---
+
+## 0. How to read this document
+
+- **Goal.** A public, content-only website. It presents HHP-Lab findings to
+  policy people, journalists and interested lay readers, with full provenance
+  available for anyone who wants to check the work.
+- **The site is a renderer.** All result content (verdicts, numbers, figures,
+  provenance) arrives as publication packages written by
+  `hhplab results publish`. The site never computes, rounds, rewords or
+  re-derives a result. If something on a page looks wrong, the fix belongs in
+  HHP-Lab or the publication source, not in the site.
+- **The publication spec wins.** This spec references it by section ("PS §4.4").
+  Where the two disagree on package contents or meaning, the publication spec
+  is right and this spec gets corrected.
+- **Stack.** Astro (static output) with TypeScript, Pagefind for search,
+  static hosting with preview deploys. Rationale is in the design discussion.
+  This spec doesn't revisit it.
+
+## 1. Design principles
+
+1. **Static, no runtime services.** The build output is plain files. There
+   are no server functions, databases, form backends, or third-party scripts.
+2. **Works without JavaScript.** Every page, including the full findings
+   index, is complete and readable with JavaScript off. JS only adds
+   filtering, search and expand/collapse.
+3. **Negative results get equal billing.** No layout, sort order, color or
+   default filter may favor positive verdicts. "Ruled out" and "inconclusive"
+   findings appear in the same lists, at the same size, with the same
+   prominence.
+4. **Fail the build, not the reader.** A package that doesn't match the
+   contract, fails its checksums, or links to something missing fails the
+   build. Nothing half-valid gets deployed.
+5. **Plain language first, evidence one click away.** Each page leads with
+   the question and the answer. The research details are always present,
+   and collapsed by default.
+6. **Permanent URLs.** A finding's URL is `/findings/<slug>/` forever,
+   including after supersession or retraction.
+
+## 2. Stack and tooling
+
+| Concern | Choice |
+| --- | --- |
+| Framework | Astro, current major (5.x or later), `output: 'static'` |
+| Language | TypeScript, `astro/tsconfigs/strict` |
+| Content | Content collections with the `glob()` loader and an `astro/zod` schema |
+| Interactive pieces | Plain TS or Astro `<script>` modules. No UI framework unless a later need justifies one. |
+| Search | Pagefind, run after `astro build` over `dist/` |
+| Markdown safety | `rehype-sanitize` with a strict allowlist (§9) |
+| Package manager | pnpm, lockfile committed |
+| Node | Current LTS, pinned in `.nvmrc` and CI |
+| Hosting | Cloudflare Pages (or Netlify): static only, preview deploy per PR |
+| CI | GitHub Actions |
+
+Pin all dependency versions through the lockfile. Use Renovate or Dependabot
+for weekly batched updates. A dependency update has to pass the full CI
+suite (§14) like any other change.
+
+## 3. Repository layout
+
+```text
+hhp-findings-site/
+  content/
+    findings/<slug>/          # publication packages, exactly as `publish` writes them
+      index.md
+      figures/*.svg
+      data/*.csv
+      provenance.json
+    findings-index.json       # written by `hhplab results publish-index`
+  fixtures/findings/<slug>/   # synthetic packages for dev and CI (§16)
+  src/
+    content.config.ts         # collection + zod schema (§4)
+    lib/
+      verdicts.ts             # verdict vocabulary and default wording (§6.2)
+      package.ts              # package loading, checksum verification (§8)
+      sanitize.ts             # rehype-sanitize schema (§9)
+    components/               # §6
+    layouts/
+      Base.astro
+      Finding.astro
+    pages/                    # §5
+    styles/
+  scripts/
+    sync-assets.ts            # copies package assets into public/ (§8)
+    verify-packages.ts        # contract + checksum checks, also run standalone
+  editorial/                  # hand-written site pages (§17)
+  public/
+    _headers                  # security headers (§13)
+    robots.txt
+  .github/
+    workflows/ci.yml
+    PULL_REQUEST_TEMPLATE/content.md
+```
+
+`content/` is written only by `hhplab results publish` and `publish-index`.
+No one edits files there by hand. CI enforces this (§14.6).
+
+## 4. Content contract
+
+Format-1 examples, the tombstone projection, source-evidence shape, index
+structure and provisional fixture conventions are maintained in
+[`site-publication-fixtures.md`](site-publication-fixtures.md). Where this
+document's earlier summaries differ, PS and that concrete package contract
+govern.
+
+### 4.1 Collection
+
+One collection, `findings`, loaded with
+`glob({ pattern: '*/index.md', base: './content/findings' })`. The entry id
+must equal the directory name, which must equal the frontmatter `slug`.
+
+When `FINDINGS_SOURCE=fixtures` is set, the loader base switches to
+`./fixtures/findings`. Local dev uses fixtures by default until real content
+exists.
+
+### 4.2 Schema
+
+`src/content.config.ts` defines a zod schema that mirrors PS §4.4 field for
+field:
+
+- **Closed enums** for `headline_verdict`, `base_verdict` (the public verdict
+  vocabulary from PS §3.1–3.3, plus `mixed` for headline only), `status`,
+  `robustness_status`, `provenance_tier`, `reproducibility`, and the four run
+  status fields.
+- `publication_format_version` is `z.literal(1)`. A new package format
+  version is a deliberate site change, never a silent pass-through.
+- **Cross-field rules,** as zod refinements:
+  - `superseded_by` is required when and only when `status: superseded`.
+  - `retraction_note` is required for `retracted`.
+  - Retracted entries may have a null verdict and no figures.
+  - `compatible_with` is present for inconclusive findings.
+  - `history` is non-empty and ordered by `published_at`.
+- Unknown top-level keys fail validation (`.strict()`). A field added by a
+  newer `publish` must be added here on purpose.
+
+Keep the schema in one file with a comment pointing at the PS section for
+each block. The schema is the site's copy of the contract. Drift from PS
+§4.4 is a bug in this file.
+
+For an inconclusive finding, `compatible_with: []` is ambiguous: it can mean
+that declared reference values exist but none are compatible, or that no
+reference values were declared. Preserve the corresponding publisher-supplied
+sentence from the body verbatim. Do not infer which state applies from the
+empty list; see the two fixture cases in `site-publication-fixtures.md` and
+upstream bead `coclab-results-publication-qwqse.10`.
+
+The current format-1 producer does not emit the source `primary_finding` ID
+into frontmatter. Until upstream bead `coclab-results-publication-qwqse.10`
+resolves this, fixture packages put the primary finding first and fixture
+rendering uses that convention only. Format-1 production packages are not
+accepted on the basis of guessed primary status. Because `.strict()` rejects
+new keys, any producer change must state its format/version compatibility
+decision and update this schema together. This site accepts only the declared
+`publication_format_version: 1` schema; it has no implicit compatibility
+fallback for extra keys or a later version. If the primary ID or body
+structure is added incompatibly, upstream must bump the package format and
+the site must deliberately add that version, or coordinate a documented
+format-1 schema update for all strict consumers before accepting it. The
+fixture convention does not authorize a new frontmatter field.
+
+### 4.3 Graph checks (build-time, after loading)
+
+- Every `superseded_by` resolves to an existing entry, there are no cycles,
+  and the target isn't the entry itself.
+- `findings-index.json` lists exactly the set of entries in the collection,
+  and its verdict and status values match each entry's frontmatter.
+- Every figure and CSV referenced from frontmatter or body exists in the
+  package (§8).
+
+Any failure stops the build with a message naming the slug and field.
+
+## 5. Routes
+
+| Route | Content |
+| --- | --- |
+| `/` | Short intro, three to six most recent publications (by latest `history` entry, any verdict), link to all findings, link to "How to read a finding" |
+| `/findings/` | Full index with filters (§7) |
+| `/findings/<slug>/` | Finding page (§6) |
+| `/findings/<slug>/data/<file>.csv` and `/figures/<file>.svg` | Static package assets |
+| `/findings/<slug>/provenance.json` | Static provenance sidecar |
+| `/how-to-read/` | Editorial: verdicts, equivalence margins, pre-specification, robustness, reproducibility (§17) |
+| `/sources/` | Data sources and public evidence from active/superseded packages' provenance (§17) |
+| `/changes/` | Site-wide changelog generated from every entry's `history`, newest first, including verdict changes, supersessions and retractions |
+| `/about/` | Editorial: who, why, independence, contact |
+| `/request/` | Editorial: how to request a question (§17) |
+| `/feed.xml` | Atom feed of publication events (one item per history entry) |
+| `/sitemap-index.xml`, `/robots.txt`, `/404` | Standard |
+
+Retracted findings keep their route and render the tombstone layout (§6.4).
+No route is ever removed. If a route must change, add a permanent redirect in
+`public/_redirects` and never delete it.
+
+## 6. Finding page
+
+### 6.1 Layout (follows PS §11)
+
+1. Question (H1)
+2. `VerdictBadge` and `headline_text`, then `LifecycleBanner` if superseded or
+   retracted, then `ChangeNote` when the latest history entry has a non-empty
+   change note and is less than 12 months old. PS §8 requires notes for both
+   verdict and lifecycle changes; render the note for either kind.
+3. `StatusStrip`: when diagnostics, robustness, reproducibility, execution,
+   evaluation, distribution, or lock status needs attention, show the four
+   run statuses, lock status and reproducibility near the headline. Keep any
+   incomplete robustness caveat visible there. Put the structured status
+   fields in `ResearchDetails` when the strip is absent. Preserve the
+   publisher's full robustness statement in `How sure are we?`.
+4. Narrative and generated body, rendered once as Markdown with the
+   provenance-verified image handling in §9. The publisher's `How sure are
+   we?` text and figure stay in their supplied body positions.
+5. Limitations from frontmatter.
+6. `ResearchDetails` (collapsed `<details>` around the publisher's
+   `For researchers` AST section): the publisher-generated
+   research Markdown, including its tables; links to the associated CSV
+   artifacts, bundle link and hash, DOI, and link to `provenance.json`.
+   Each structured status appears once.
+7. `HistoryList`
+8. `CiteThis`: a plain-text citation with title, site name, URL, published
+    date, run id, and DOI if any, plus a copy button
+
+The narrative body must contain the "What this doesn't mean" section (PS §11
+item 6). The build warns, not fails, if no heading matches that text. The
+format-1 body is currently one plain Markdown string combining researcher
+prose and publisher-generated prose, tables, and images. Do not split it with
+string matching or rebuild its tables from CSV. Use the fixture-only AST
+heading convention in `site-publication-fixtures.md` until the publisher
+emits a structured boundary.
+
+### 6.2 Verdict vocabulary and wording
+
+`src/lib/verdicts.ts` is the single place that maps each verdict value to:
+
+- display label (short, for badges and filters)
+- default sentence (PS §3.1 and §3.2 default page wording, copied exactly)
+- icon (a distinct shape per verdict)
+- design token for color
+
+Rules:
+
+- Use `headline_text` from the package when present. Otherwise fall back
+  to the default sentence. Never compose verdict wording anywhere else.
+- Verdicts are never told apart by color alone. Each has a distinct icon and
+  text label.
+- The palette gives every verdict equal visual weight. No green-for-good,
+  red-for-bad scheme: "points the other way" and "ruled out" are not failures.
+  Use neutral, distinguishable hues that pass contrast checks.
+- `mixed` gets its own badge, and the base verdict is shown beside it at
+  smaller size (PS §3.3).
+
+### 6.3 Components
+
+| Component | Inputs | Notes |
+| --- | --- | --- |
+| `VerdictBadge` | verdict | §6.2 |
+| `LifecycleBanner` | status, superseded_by, retraction_note | Links to the replacement, and shows the replacement's own current status |
+| `StatusStrip` | four run statuses, lock status, reproducibility | Shows each structured status once; attention states receive emphasis. |
+| `EstimateFigure` | finding ID, matching provenance artifact, SVG `<title>`/`<desc>` | Transform a verified generated Markdown image into `<figure><img alt=…>` with a `<figcaption>` and the declared CSV link. Keep the link to the cited finding so the renderer can identify the primary figure. |
+| `VariantTable` | `findings[].variants` | Columns: check (plain description), result, agrees with main analysis. Unavailable checks show their reason. |
+| `ResearchDetails` | publisher body AST + frontmatter + provenance | Renders the publisher-supplied research Markdown tables once. Provenance supplies explicit CSV download paths; do not parse CSVs to recreate displayed tables. |
+| `HistoryList` | history | Dated list of releases, with verdict and change note per entry |
+| `CiteThis` | frontmatter | §6.1 item 10 |
+
+### 6.4 Superseded and retracted pages
+
+- **Superseded:** the full page as last published, with a banner at the top
+  linking to the replacement. The replacement page lists what it supersedes,
+  derived from the collection.
+- **Retracted:** the tombstone layout. It shows the question, a "Retracted"
+  badge, the retraction note, the date, and the safe history. PS §8 and the
+  producer schema project withdrawn history to dated status entries; earlier
+  run IDs, digests, verdicts, lock status, and prior notes are removed. The
+  current retraction entry may retain its `change_note`. There are no figures,
+  numbers, data links, or bundle links, matching what the package contains.
+  The page stays indexed by search with `status: retracted`; do not display a
+  prior verdict because it is absent from the safe package.
+
+The generated supersession sentence uses the producer's relative destination
+`../<superseded_by>/`. Resolve this one link against the site collection, not
+inside the current package: require its slug to equal frontmatter
+`superseded_by`, require the target package to exist and pass graph checks,
+then rewrite it to `/findings/<slug>/`. This exact validated rewrite is the
+only generated cross-package relative-link exception. Do not relax general
+relative-link containment or accept arbitrary `../` destinations.
+
+## 7. Findings index (`/findings/`)
+
+- Server-rendered list of every entry, with JS off. Each item shows the
+  question, verdict badge, status, tags, geographies, and latest published
+  date.
+- **Default sort:** most recently published first. There is no "featured"
+  or verdict-based ordering.
+- **Counts by verdict** are shown at the top, in a fixed order that matches
+  the vocabulary order in `verdicts.ts`. No verdict is visually emphasized.
+  Retracted records have `headline_verdict: null`: include them in overall
+  and lifecycle-status counts, but do not assign them to a verdict bucket.
+- **Filters** (progressive enhancement): verdict, lifecycle status, tag, and
+  provenance tier. Filters are links with query parameters
+  (`?verdict=inconclusive&tag=shelter`), so a filtered view can be shared. With
+  JS on, a small script filters the list in place. With JS off, filters link
+  to pre-rendered static pages for each single verdict (`/findings/verdict/<v>/`)
+  and each single status (`/findings/status/<s>/`). Multi-filter needs JS.
+- **Superseded** entries are shown by default, with their banner. Retracted
+  entries are shown by default with the retracted badge. Hiding either is a
+  user choice, never the default.
+- Data comes from the content collection. `findings-index.json` is used only
+  for the consistency check in §4.3 and is copied to `/findings-index.json`
+  for machine readers.
+
+## 8. Package assets and integrity
+
+- `scripts/sync-assets.ts` runs before `astro build`. It copies each
+  package's `figures/`, `data/` and `provenance.json` to
+  `public/findings/<slug>/`, preserving names. Generated `public/findings/`
+  is git-ignored.
+- **Checksums.** `provenance.json.asset_sha256` records SHA-256 digests for
+  `index.md` and every figure/CSV asset (PS §4.5); it cannot hash itself.
+  `verify-packages.ts` recomputes each listed digest, checks that every
+  required package asset is listed and present, and rejects unlisted assets.
+  The provenance sidecar is validated against its strict schema. For a
+  tombstone, the digest map contains only `index.md`.
+- **SVG rules.** SVGs are served as files and shown through `<img>`, never
+  inlined, so any markup inside them can't run in the page. The verify script
+  still rejects any SVG containing `<script`, `on*=` attributes, `<foreignObject`,
+  or `href`/`xlink:href` values that aren't same-document fragments (PS §5.3).
+- CSV files are served as `text/csv` with `Content-Disposition: inline`.
+- The site never modifies package files. Optimization or minification of
+  package assets is not allowed, because it would break the checksums.
+
+## 9. Markdown rendering and safety
+
+- Narrative Markdown is rendered through Astro's Markdown pipeline with
+  `rehype-sanitize`, using a schema in `src/lib/sanitize.ts`:
+  - Allowed: headings, paragraphs, lists, emphasis, strong, links, block
+    quotes, inline code, code blocks, tables, horizontal rules, footnotes.
+  - Not allowed: raw HTML elements (stripped, and the build warns with the
+    slug), arbitrary images, iframes, scripts, styles, and `id` attributes
+    not generated by the heading slugger. For a generated image, the AST
+    path must exactly match a figure in `provenance.artifacts[]`. Its
+    `row_filter.finding_id` must name a cited finding, and `csv_path` must
+    match a declared data artifact. Transform that node into the controlled
+    figure component before rendering the remaining Markdown.
+  - Fixture section boundaries use the exact reserved top-level headings
+    specified in `site-publication-fixtures.md`. Parse actual Markdown AST
+    headings, require one of each in order, and reject duplicate reserved
+    headings. The production compatibility check must verify structured
+    boundaries from upstream bead `coclab-results-publication-qwqse.10`.
+  - Links: only `https:`, `http:`, `mailto:`, same-site absolute paths, and
+    contained relative paths. Anything else is removed, and the build fails.
+- External links get `rel="noopener noreferrer"` and a visually hidden
+  "(external)" label.
+- Editorial pages (§17) go through the same pipeline. They're trusted, but
+  sharing one rendering path keeps behavior predictable.
+
+## 10. Design, accessibility and readability
+
+- **Accessibility:** WCAG 2.2 AA. Semantic landmarks, one H1 per page,
+  visible focus, a skip link, `prefers-reduced-motion` respected, and all
+  interactive pieces keyboard-operable. Expand/collapse uses native
+  `<details>`/`<summary>`.
+- **Reading level:** templates and editorial copy aim for plain language
+  (about grade 9–10). Statistical terms get a short inline gloss on first
+  use, linking to `/how-to-read/`.
+- **Mobile first:** pages read well at 360 px wide. Wide tables scroll
+  horizontally inside their own container. The page never scrolls sideways.
+- **Typography:** one system font stack, or one self-hosted variable font.
+  No font CDNs. Tabular numerals in tables.
+- **Print stylesheet:** a finding prints with its verdict, figure,
+  robustness table, limitations, research details expanded, and citation.
+  Journalists print things.
+- **Dark mode:** optional. If included, verdict colors must pass contrast in
+  both themes.
+- **No numbers in templates.** Templates show numbers only as they arrive in
+  the package (frontmatter, CSV, rendered narrative). Formatting, rounding and
+  unit conversion all happen in `publish`.
+
+## 11. Search
+
+- Run Pagefind after `astro build` over `dist/`.
+- Index finding pages and editorial pages. Exclude the index and filter
+  pages so results don't repeat.
+- Pagefind filters, via `data-pagefind-filter`: `verdict`, `status`, `tag`,
+  `tier`.
+- Pagefind metadata, via `data-pagefind-meta`: question, verdict label,
+  published date.
+- Index `ResearchDetails` content at lower weight, so a search for "first
+  difference" or a run id still finds the page.
+- The search UI is on `/findings/` and in the header. With JS off, the
+  header search links to `/findings/`.
+
+## 12. Sharing, SEO and metadata
+
+- Each finding page sets `<title>` to the question, a meta description
+  combining the verdict label with the narrative's first sentence (taken from
+  the rendered body, untruncated if short), canonical URL, and Open Graph and
+  Twitter card tags.
+- **Phase B:** a generated Open Graph image per finding, with question text
+  and verdict badge, rendered at build time (for example with Satori). No
+  numbers in the image, to avoid any drift from the page.
+- JSON-LD: `ScholarlyArticle` (or `Article`) with headline, datePublished,
+  dateModified (latest history entry), author, publisher, url, and
+  `isBasedOn` pointing to the bundle URL or DOI. Retracted pages add
+  `creativeWorkStatus: "Retracted"`.
+- The sitemap includes all findings with `lastmod` from the latest history
+  entry.
+
+## 13. Security and privacy
+
+`public/_headers` (Cloudflare Pages / Netlify syntax) sets, site-wide:
+
+- `Content-Security-Policy: default-src 'self'; img-src 'self' data:;
+  style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self';
+  frame-ancestors 'none'; form-action 'none'`. Loosen only through a
+  reviewed change. If Astro emits inline scripts or styles, use hashed CSP
+  entries generated at build, never `'unsafe-inline'`.
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Permissions-Policy` denying camera, microphone, geolocation, and
+  `Strict-Transport-Security` once the custom domain is settled.
+
+Privacy: no cookies, no third-party requests, no tracking pixels. Analytics
+is optional. If used, it must be cookieless and aggregate (the host's built-in
+analytics, or self-hosted Plausible-style), and named on `/about/`.
+
+## 14. CI
+
+`.github/workflows/ci.yml`, on every PR and on main:
+
+1. Install with a frozen lockfile.
+2. `astro check` (types and content schema).
+3. `scripts/verify-packages.ts` (§4.3, §8). It also runs against `fixtures/`.
+4. `astro build` (with `FINDINGS_SOURCE=content` and again with `fixtures`).
+5. Pagefind index.
+6. **Content guard:** if the PR changes anything under `content/`, every
+   active or superseded package must have a `provenance.json` whose
+   `publish_tool_version` and digests verify. A retracted package is the
+   minimal PS §4.5 tombstone: it must omit `publish_tool_version` and every
+   result/evidence field, and its `asset_sha256` must verify `index.md`.
+   Accept a tombstone only as a complete publisher-generated replacement
+   matching the validated lifecycle transition, not as an edited fragment.
+   Any other content change not explained by a full package rewrite fails;
+   hand edits are rejected.
+7. Internal link check over `dist/` (lychee or similar, offline mode).
+   External links are checked in a separate weekly job that opens an issue on
+   failure, not per PR.
+8. Accessibility smoke test: Playwright with axe-core against one page per
+   fixture type (§16), plus `/`, `/findings/` and `/how-to-read/`. Any serious
+   or critical violation fails.
+9. No-JS check: Playwright with JavaScript disabled loads `/findings/` and
+   asserts that all fixture entries are present.
+10. The host builds a preview deploy for each PR. Production deploys only from
+    main.
+
+**Content PR template:** slug(s), publish command used, bundle run id(s),
+whether any verdict changed, and a checkbox confirming the preview was
+reviewed.
+
+## 15. Hosting and domain
+
+- Cloudflare Pages (or Netlify) connected to the repo. Build command:
+  `pnpm build`, which runs sync-assets, astro build and pagefind. Output
+  `dist/`.
+- No server functions or edge middleware.
+- Custom domain with HTTPS. Keep the host's default domain disabled or
+  redirected to the custom domain, so URLs stay canonical.
+- Full bundles are not hosted on this site. They live on Zenodo or GitHub
+  Releases (PS §14), and pages link to them.
+
+## 16. Fixtures
+
+`fixtures/findings/` holds synthetic packages generated by
+`hhplab results publish` from the synthetic bundles in the publication spec's
+acceptance tests. They're committed, and regenerated when the package format
+changes. There must be at least one of each:
+
+| Fixture | Exercises |
+| --- | --- |
+| `fixture-supports` | `supports_claim`, robust |
+| `fixture-ruled-out` | `no_meaningful_effect`, robust |
+| `fixture-inconclusive` | `inconclusive` with non-empty `compatible_with` |
+| `fixture-inconclusive-no-refs` | `inconclusive` with no declared references |
+| `fixture-mixed` | `fragile` robustness, so the headline is `mixed` |
+| `fixture-unavailable-check` | a variant with an unavailable reason |
+| `fixture-unlocked` | `lock_status` unlocked, reproducibility `partial` |
+| `fixture-superseded` | superseded by `fixture-supports` |
+| `fixture-retracted` | tombstone package |
+| `fixture-verdict-change` | history with a verdict change under 12 months old |
+| `fixture-legacy` | `provenance_tier: legacy_workflow` (only once PS Phase C exists) |
+
+Fixtures are clearly labelled as synthetic, in their titles and in a site
+banner when `FINDINGS_SOURCE=fixtures`. They never ship to production.
+
+Until `publish` exists, an agent may hand-write fixtures that validate
+against the schema. They must be replaced by generated ones before the first
+production deploy.
+
+## 17. Editorial pages
+
+Hand-written Markdown in `editorial/`, rendered through the same pipeline.
+
+- **How to read a finding:** what each verdict means, with a small
+  illustration per verdict. Uses static example SVGs drawn for the page,
+  clearly labelled as illustrations, not results. Covers:
+  - the difference between "ruled out" and "inconclusive", and what an
+    equivalence margin is, in plain terms
+  - what "pre-specified" means, and what it does and doesn't prove (PS §4.4:
+    a lock match establishes order in the recipe ledger, not an independent
+    registration)
+  - robustness checks, reproducibility, and why superseded and retracted
+    findings stay visible
+- **Data sources:** generated, not hand-written. A build step collects source
+  IDs, terms, and evidence (URL, review date, scope) from active and
+  superseded packages' `provenance.json.permission_decisions[].sources` and
+  renders one table. Retracted tombstones have no source evidence and are not
+  included. A short hand-written intro appears above it.
+- **About:** who runs the site, funding and independence statement, how
+  findings are produced (link to HHP-Lab repo), contact.
+- **Request a question:** explains that requests become pre-specified recipes,
+  and that answers may be negative or inconclusive. Links to a GitHub issue
+  form in the site repo (template: question, geography, time period, why it
+  matters, contact optional) and gives an email address. No form backend.
+
+## 18. Phasing
+
+- **Phase 1 (launchable):** §2–§11, §13–§17. Every fixture in §16 renders,
+  CI is green, and the site is deployed to a preview domain with fixtures
+  only.
+- **Phase 2 (go live):** accept real packages only after upstream bead
+  `coclab-results-publication-qwqse.10` resolves the primary ID/body/reference
+  gaps and a publisher-generated compatibility check passes. Then complete
+  editorial copy, custom domain, and production deploy.
+- **Phase 3:** generated Open Graph images (§12), Atom feed polish, optional
+  analytics, legacy-tier rendering if PS Phase C ships.
+
+Phase 1 doesn't depend on the publication spec's implementation beyond the
+frontmatter contract in PS §4.4. It can proceed in parallel using
+hand-written fixtures (§16).
+
+## 19. Non-goals
+
+- Live queries, APIs, user accounts, comments, or any server-side code. The
+  query interface is a separate project.
+- A CMS or in-browser editing. Content arrives only through `publish`.
+- Computing or reformatting results on the site.
+- Hosting full results bundles.
+- Interactive charts in Phase 1–2. Figures are the static SVGs from the
+  package.
+
+## 20. Acceptance criteria
+
+1. Every fixture in §16 builds and renders, and each page's verdict badge,
+   text, banners and status strip match its frontmatter.
+2. A fixture with an invalid verdict value, an unknown frontmatter key, or
+   `publication_format_version: 2` fails `astro check`/build with an error
+   naming the slug and field.
+3. Changing one byte in any package file fails `verify-packages.ts`, and
+   the build.
+4. A supersession cycle or dangling `superseded_by` fails the build.
+5. With JavaScript disabled, `/findings/` lists every entry, and each
+   single-verdict and single-status filter page lists exactly the matching
+   entries.
+6. With JavaScript enabled, multi-filters update the list in place and the
+   URL, and loading that URL reproduces the view.
+7. The retracted fixture's built HTML contains no earlier headline verdict,
+   run ID, manifest digest, lock state, source evidence, figure, CSV link, or
+   bundle/DOI link; its index entry has a null verdict and contributes only to
+   total and retracted-status counts.
+8. Raw HTML in a narrative is stripped with a build warning. A
+   `javascript:` link fails the build.
+9. An SVG containing `<script>` or an external `href` fails verification.
+10. axe-core reports no serious or critical violations on the tested pages.
+11. Lighthouse (or equivalent) on a typical finding page, mobile profile:
+    performance ≥ 95, accessibility 100, total transferred bytes under
+    200 KB excluding the figure.
+12. The response headers on the preview deploy include the CSP and other
+    headers in §13. The page makes no third-party requests.
+13. Pagefind finds a fixture by its question text and by its run id, and the
+    verdict filter narrows results correctly.
+14. Every verdict in the vocabulary appears in the count list even when zero.
+    Verdict counts sum to the number of non-retracted entries because a
+    retracted tombstone has a null verdict. Lifecycle-status counts, and the
+    overall collection count, sum to the number of all entries.
+15. A PR that edits a file under `content/` by hand (not a full package
+    rewrite with valid provenance) fails CI.

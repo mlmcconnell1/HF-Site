@@ -1,0 +1,29 @@
+schema = 1
+
+[[managed_files]]
+  path = ".gitignore"
+  sha256 = "49e216ec8f46df4a44d02bdbf21d2b44547c2609a95a682547af697a87ae4e25"
+  target = "gitignore"
+  source_kind = "gitignore"
+
+[[managed_files]]
+  path = "AGENTS.md"
+  sha256 = "c43c82df52cdeb10189703daccd4af7ef815d1bb7a588a40e837191e1516086a"
+  target = "codex"
+  source_kind = "guidance"
+
+[[managed_files]]
+  path = "CLAUDE.md"
+  sha256 = "814850e94ca33c6922a022b645ed6fe59e529375cc8e5f9c324d8b0052decb00"
+  target = "claude"
+  source_kind = "guidance"
+
+[[managed_directories]]
+  path = ".agents/skills/pty-subagents"
+  tree_sha256 = "f132c8cf515a59536ec0e243568d75468faf614a6c4fcdbea63b7614f562d107"
+  target = "codex"
+
+[[managed_directories]]
+  path = ".claude/skills/pty-subagents"
+  tree_sha256 = "f132c8cf515a59536ec0e243568d75468faf614a6c4fcdbea63b7614f562d107"
+  target = "claude"

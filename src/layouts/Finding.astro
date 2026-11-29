@@ -1,0 +1,10 @@
+---
+import Base from './Base.astro';
+const { title = 'Finding' } = Astro.props;
+---
+
+<Base title={title}>
+  <article>
+    <slot />
+  </article>
+</Base>

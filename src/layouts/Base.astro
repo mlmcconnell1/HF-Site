@@ -1,0 +1,26 @@
+---
+const isFixtureSource = process.env.FINDINGS_SOURCE === 'fixtures';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Public findings from HHP-Lab." />
+    <title>{Astro.props.title ?? 'HHP-Lab Findings'}</title>
+  </head>
+  <body>
+    {isFixtureSource && (
+      <aside aria-label="Preview content notice">
+        Fixture source selected. Any fixture findings are synthetic development and test content.
+      </aside>
+    )}
+    <header>
+      <a href="/">HHP-Lab Findings</a>
+    </header>
+    <main>
+      <slot />
+    </main>
+  </body>
+</html>
