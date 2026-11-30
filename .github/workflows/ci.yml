@@ -1,0 +1,77 @@
+name: Site CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check content packages changed in this PR
+        if: github.event_name == 'pull_request'
+        run: pnpm check:content-pr
+        env:
+          CONTENT_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          CONTENT_PR_HEAD: ${{ github.sha }}
+      - name: Type and schema check against production content
+        run: pnpm check
+        env:
+          FINDINGS_SOURCE: content
+          ASTRO_TELEMETRY_DISABLED: '1'
+      - name: Type and schema check against fixtures
+        run: pnpm check
+        env:
+          FINDINGS_SOURCE: fixtures
+          ASTRO_TELEMETRY_DISABLED: '1'
+      - name: Verify production packages
+        run: node scripts/verify-packages.mjs
+        env:
+          FINDINGS_SOURCE: content
+      - name: Verify fixture packages
+        run: node scripts/verify-packages.mjs
+        env:
+          FINDINGS_SOURCE: fixtures
+      - name: Confirm malformed and unsafe packages fail verification
+        run: pnpm test:negative
+      - name: Build fixture preview and Pagefind index
+        run: pnpm build -- --source fixtures
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+      - name: Confirm fixture routes and labels
+        run: pnpm check:source-build
+        env:
+          FINDINGS_SOURCE: fixtures
+      - name: Check fixture build internal links offline
+        run: pnpm check:links
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run browser, no-JavaScript and accessibility checks
+        run: pnpm test:ci
+        env:
+          CI: '1'
+      - name: Build production content and Pagefind index
+        run: pnpm build -- --source content
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+      - name: Confirm production and empty-input separation
+        run: pnpm check:source-build
+        env:
+          FINDINGS_SOURCE: content
+      - name: Check production build internal links offline
+        run: pnpm check:links

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" role="img" aria-labelledby="title desc">
+  <title id="title">Illustrative verdict glyphs</title>
+  <desc id="desc">Seven labeled examples: supports the claim, partly supports the claim, no meaningful effect, contradicts the claim, inconclusive, mixed evidence, and retracted status. These are illustrations, not results.</desc>
+  <rect width="960" height="450" rx="8" fill="#fffefa" />
+  <text x="32" y="38" fill="#5c655f" font-family="system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="2">ILLUSTRATIVE GLYPHS · NOT RESULT DATA</text>
+
+  <g fill="#f5f2eb" stroke="#c9cec5" stroke-width="1.5">
+    <rect x="28" y="58" width="444" height="78" rx="6" />
+    <rect x="488" y="58" width="444" height="78" rx="6" />
+    <rect x="28" y="150" width="444" height="78" rx="6" />
+    <rect x="488" y="150" width="444" height="78" rx="6" />
+    <rect x="28" y="242" width="444" height="78" rx="6" />
+    <rect x="488" y="242" width="444" height="78" rx="6" />
+    <rect x="28" y="334" width="444" height="78" rx="6" />
+  </g>
+
+  <g fill="#294c3d" font-family="system-ui, sans-serif" font-size="17" font-weight="650">
+    <text x="104" y="105">Supports the claim</text>
+    <text x="564" y="105">Partly supports the claim</text>
+    <text x="104" y="197">No meaningful effect</text>
+    <text x="564" y="197">Contradicts the claim</text>
+    <text x="104" y="289">Inconclusive</text>
+    <text x="564" y="289">Mixed evidence</text>
+    <text x="104" y="381">Retracted status</text>
+  </g>
+  <g fill="#5c655f" font-family="system-ui, sans-serif" font-size="12">
+    <text x="104" y="119">Illustrative direction</text>
+    <text x="564" y="119">Illustrative direction</text>
+    <text x="104" y="211">Range within a declared margin</text>
+    <text x="564" y="211">Illustrative direction</text>
+    <text x="104" y="303">More than one value remains plausible</text>
+    <text x="564" y="303">Alternative checks disagree</text>
+    <text x="104" y="395">Publication withdrawn; not a verdict</text>
+  </g>
+
+  <g stroke="#294c3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="64" cy="97" r="13" fill="#294c3d" />
+    <path d="M550 84a13 13 0 1 0 0 26V84Z" fill="#294c3d" />
+    <circle cx="550" cy="97" r="13" fill="none" />
+    <path d="M52 179h24v20H52zM57 189h14" fill="none" />
+    <path d="m536 181 16 16m0-16-16 16" fill="none" />
+    <circle cx="64" cy="281" r="2.5" fill="#294c3d" stroke="none" />
+    <circle cx="64" cy="281" r="2.5" fill="#294c3d" stroke="none" transform="translate(0 -8)" />
+    <circle cx="64" cy="281" r="2.5" fill="#294c3d" stroke="none" transform="translate(0 8)" />
+    <path d="m550 268 13 13-13 13-13-13Z" fill="none" />
+    <path d="M52 354h24v30H52zM58 362h12M58 369h12m-19 16 27-31" fill="none" stroke="#8a4e39" />
+  </g>
+</svg>

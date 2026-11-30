@@ -1,0 +1,15 @@
+---
+import { getVerdict, type VerdictValue } from '../lib/verdicts';
+
+interface Props {
+  verdict: VerdictValue | null | undefined;
+}
+
+const { verdict }: Props = Astro.props;
+const item = getVerdict(verdict);
+---
+
+<span class={`verdict-token verdict-token--${item.className}`}>
+  <span class="verdict-token__shape" aria-hidden="true">{item.shape}</span>
+  {item.label}
+</span>

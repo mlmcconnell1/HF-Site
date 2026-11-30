@@ -1,10 +1,10 @@
 ---
 import Base from './Base.astro';
-const { title = 'Finding' } = Astro.props;
+const { title = 'Finding', description } = Astro.props;
 ---
 
-<Base title={title}>
-  <article>
+<Base title={`${title} | HHP-Lab Findings`} description={description}>
+  <article class="finding-article">
     <slot />
   </article>
 </Base>

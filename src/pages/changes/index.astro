@@ -1,0 +1,48 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getVerdict } from '../../lib/verdicts';
+import { collectPublicHistory, lifecycleLabels } from '../../lib/site-routes';
+
+const entries = await getCollection('findings');
+const events = collectPublicHistory(entries);
+---
+
+<Base title="Publication history | HHP-Lab Findings" description="A dated history of published, superseded, and retracted findings.">
+  <div class="page-wrap generated-page">
+    <header class="listing-heading">
+      <p class="eyebrow">Release record</p>
+      <h1>Publication history</h1>
+      <p class="listing-heading__intro">Each entry records one public history event. Retractions include only the safe status record and retraction note supplied for public display.</p>
+      <p><a href="/feed.xml">Subscribe to the Atom feed</a></p>
+    </header>
+    {events.length ? (
+      <ol class="history-list">
+        {events.map((event) => {
+          const verdict = getVerdict(event.verdict);
+          return <li class="history-event">
+          <time datetime={event.publishedAt}>{new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(event.publishedAt))}</time>
+            <div>
+              <h2><a href={`/findings/${event.slug}/`}>{event.title}</a></h2>
+              <p class="event-label">{lifecycleLabels[event.status]}{event.verdict ? ` · ${verdict.label}` : ''}</p>
+              {event.note && <p>{event.note}</p>}
+            </div>
+          </li>;
+        })}
+      </ol>
+    ) : <p class="empty-state">No publication history is available yet.</p>}
+  </div>
+</Base>
+
+<style>
+  .generated-page { padding-block: 3rem 5rem; }
+  .history-list { margin: 2rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+  .history-event { display: grid; grid-template-columns: 10rem 1fr; gap: 1.5rem; padding: 1.35rem 0; border-bottom: 1px solid var(--rule); }
+  .history-event time { color: var(--muted); font-size: .86rem; }
+  .history-event h2 { margin: 0; font-family: var(--serif); font-size: 1.35rem; font-weight: 450; }
+  .history-event h2 a { color: var(--ink); text-decoration: none; }
+  .history-event h2 a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .history-event p { margin: .4rem 0 0; }
+  .event-label { color: var(--muted); font-size: .82rem; }
+  @media (max-width: 38rem) { .history-event { grid-template-columns: 1fr; gap: .35rem; } }
+</style>

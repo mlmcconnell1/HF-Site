@@ -1,0 +1,9 @@
+---
+const { tone = 'information', title } = Astro.props;
+const caution = tone === 'caution';
+---
+
+<aside class:list={['notice', caution && 'notice--caution']} aria-label={title ?? (caution ? 'Caution' : 'Information')}>
+  {title && <p><strong>{title}</strong></p>}
+  <slot />
+</aside>

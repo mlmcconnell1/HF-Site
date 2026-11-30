@@ -68,12 +68,13 @@ suite (§14) like any other change.
 ```text
 hhp-findings-site/
   content/
-    findings/<slug>/          # publication packages, exactly as `publish` writes them
-      index.md
-      figures/*.svg
-      data/*.csv
-      provenance.json
-    findings-index.json       # written by `hhplab results publish-index`
+    findings/                 # `publish` destination and collection base
+      <slug>/                  # publication packages
+        index.md
+        figures/*.svg
+        data/*.csv
+        provenance.json
+      findings-index.json     # written by `hhplab results publish-index`
   fixtures/findings/<slug>/   # synthetic packages for dev and CI (§16)
   src/
     content.config.ts         # collection + zod schema (§4)
@@ -88,8 +89,8 @@ hhp-findings-site/
     pages/                    # §5
     styles/
   scripts/
-    sync-assets.ts            # copies package assets into public/ (§8)
-    verify-packages.ts        # contract + checksum checks, also run standalone
+    sync-assets.mjs           # stages verified assets into dist/ (§8)
+    verify-packages.mjs       # contract + checksum checks, also run standalone
   editorial/                  # hand-written site pages (§17)
   public/
     _headers                  # security headers (§13)
@@ -315,13 +316,14 @@ relative-link containment or accept arbitrary `../` destinations.
 
 ## 8. Package assets and integrity
 
-- `scripts/sync-assets.ts` runs before `astro build`. It copies each
-  package's `figures/`, `data/` and `provenance.json` to
-  `public/findings/<slug>/`, preserving names. Generated `public/findings/`
-  is git-ignored.
+- `scripts/verify-packages.mjs` verifies packages before Astro builds.
+  `scripts/sync-assets.mjs` checks the packages and stages each package's
+  `figures/`, `data/` and `provenance.json` in the fresh
+  `dist/findings/<slug>/` after Astro generates the routes. Asset filenames
+  and verified bytes are preserved. Keep `public/findings/` empty.
 - **Checksums.** `provenance.json.asset_sha256` records SHA-256 digests for
   `index.md` and every figure/CSV asset (PS §4.5); it cannot hash itself.
-  `verify-packages.ts` recomputes each listed digest, checks that every
+  `verify-packages.mjs` recomputes each listed digest, checks that every
   required package asset is listed and present, and rejects unlisted assets.
   The provenance sidecar is validated against its strict schema. For a
   tombstone, the digest map contains only `index.md`.
@@ -415,10 +417,11 @@ relative-link containment or accept arbitrary `../` destinations.
 `public/_headers` (Cloudflare Pages / Netlify syntax) sets, site-wide:
 
 - `Content-Security-Policy: default-src 'self'; img-src 'self' data:;
-  style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self';
-  frame-ancestors 'none'; form-action 'none'`. Loosen only through a
-  reviewed change. If Astro emits inline scripts or styles, use hashed CSP
-  entries generated at build, never `'unsafe-inline'`.
+  style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self';
+  object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'`.
+  The WebAssembly allowance supports Pagefind's same-origin search worker.
+  Serve Astro's scripts and styles as separate files or hash their exact
+  inline bytes at build time. Review any CSP changes before deploying them.
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
   `Permissions-Policy` denying camera, microphone, geolocation, and
   `Strict-Transport-Security` once the custom domain is settled.
@@ -433,7 +436,7 @@ analytics, or self-hosted Plausible-style), and named on `/about/`.
 
 1. Install with a frozen lockfile.
 2. `astro check` (types and content schema).
-3. `scripts/verify-packages.ts` (§4.3, §8). It also runs against `fixtures/`.
+3. `scripts/verify-packages.mjs` (§4.3, §8). It also runs against `fixtures/`.
 4. `astro build` (with `FINDINGS_SOURCE=content` and again with `fixtures`).
 5. Pagefind index.
 6. **Content guard:** if the PR changes anything under `content/`, every
@@ -463,7 +466,7 @@ reviewed.
 ## 15. Hosting and domain
 
 - Cloudflare Pages (or Netlify) connected to the repo. Build command:
-  `pnpm build`, which runs sync-assets, astro build and pagefind. Output
+  `pnpm build`, which verifies packages, builds with Astro, stages assets and runs Pagefind. Output
   `dist/`.
 - No server functions or edge middleware.
 - Custom domain with HTTPS. Keep the host's default domain disabled or
@@ -558,7 +561,7 @@ hand-written fixtures (§16).
 2. A fixture with an invalid verdict value, an unknown frontmatter key, or
    `publication_format_version: 2` fails `astro check`/build with an error
    naming the slug and field.
-3. Changing one byte in any package file fails `verify-packages.ts`, and
+3. Changing one byte in an asset listed in the package digest map fails `verify-packages.mjs`, and
    the build.
 4. A supersession cycle or dangling `superseded_by` fails the build.
 5. With JavaScript disabled, `/findings/` lists every entry, and each

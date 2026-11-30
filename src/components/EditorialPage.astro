@@ -1,0 +1,101 @@
+---
+import Base from '../layouts/Base.astro';
+import { renderEditorialMarkdown } from '../lib/markdown';
+
+interface Props {
+  title: string;
+  description: string;
+  slug: 'how-to-read' | 'about' | 'request';
+  source: string;
+}
+
+const { title, description, slug, source } = Astro.props;
+const routeBySlug = {
+  'how-to-read': '/how-to-read/',
+  about: '/about/',
+  request: '/request/',
+} as const;
+const fragmentsBySlug = {
+  'how-to-read': new Set(['read-the-verdict-with-the-evidence', 'check-the-limits', 'follow-the-record']),
+  about: new Set(['how-findings-are-presented', 'evidence-and-changes']),
+  request: new Set(['what-to-include', 'what-happens-next']),
+} as const;
+const knownRoutes = new Set([
+  '/findings/', '/how-to-read/', '/about/', '/request/', '/sources/', '/changes/',
+]);
+
+function internalTargetExists(href: string): boolean {
+  if (href.startsWith('#')) {
+    const fragment = href.slice(1);
+    return /^[a-z0-9-]+$/.test(fragment) && fragmentsBySlug[slug].has(fragment);
+  }
+  const match = /^(\/[a-z0-9/-]*\/?)(?:#([a-z0-9-]+))?$/.exec(href);
+  if (!match || !knownRoutes.has(match[1]!)) return false;
+  if (!match[2]) return true;
+  const targetSlug = Object.entries(routeBySlug).find(([, route]) => route === match[1])?.[0] as keyof typeof fragmentsBySlug | undefined;
+  return targetSlug ? fragmentsBySlug[targetSlug].has(match[2]!) : false;
+}
+
+const rendered = await renderEditorialMarkdown(source, { slug, internalTargetExists });
+for (const warning of rendered.warnings) console.warn(warning);
+// Configure only after confirming the target is public and contains request.yml.
+const issueRepository = import.meta.env.PUBLIC_REQUEST_ISSUE_FORM_REPOSITORY?.trim() ?? '';
+const repositoryParts = issueRepository.split('/');
+const validIssueRepository = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(repositoryParts[0] ?? '')
+  && /^[A-Za-z0-9._-]+$/.test(repositoryParts[1] ?? '')
+  && repositoryParts[1] !== '.'
+  && repositoryParts[1] !== '..'
+  && repositoryParts.length === 2
+  ? issueRepository.split('/').map(encodeURIComponent)
+  : null;
+const requestFormUrl = validIssueRepository
+  ? `https://github.com/${validIssueRepository[0]}/${validIssueRepository[1]}/issues/new?template=request.yml`
+  : null;
+---
+
+<Base title={`${title} | HHP-Lab Findings`} description={description}>
+  <article class="finding-article" aria-label={title} data-pagefind-body>
+    <div class="editorial-copy" set:html={rendered.html} />
+
+    {slug === 'how-to-read' && (
+      <figure class="figure-frame">
+        <img class="figure-frame__content" src="/guide/verdict-glyphs.svg" alt="Illustrative, not data: glyphs labeled Supports the claim, Partly supports the claim, No meaningful effect, Contradicts the claim, Inconclusive, Mixed evidence, and Retracted status." width="960" height="450" />
+        <figcaption>Illustrative glyphs, not result data. Read the verdict text on a finding page for that finding's actual result.</figcaption>
+      </figure>
+    )}
+
+    {slug === 'how-to-read' && (
+      <figure class="figure-frame">
+        <img class="figure-frame__content" src="/guide/finding-map.svg" alt="Illustrative map of a finding page from question to verdict to evidence." width="960" height="300" />
+        <figcaption>Illustrative page map. Each finding page brings the question, verdict, and supporting evidence together.</figcaption>
+      </figure>
+    )}
+
+    {slug === 'about' && (
+      <section class="empty-state" aria-labelledby="contact-title">
+        <span class="empty-state__symbol" aria-hidden="true">○</span>
+        <div>
+          <p class="eyebrow">Contact</p>
+          <h2 id="contact-title">Contact details are not available for this preview.</h2>
+        </div>
+      </section>
+    )}
+
+    {slug === 'about' && (
+      <figure class="figure-frame">
+        <img class="figure-frame__content" src="/guide/evidence-record.svg" alt="Illustrative diagram showing a finding connected to sources, caveats, and its publication history." width="960" height="320" />
+        <figcaption>Illustrative record map. Source material, caveats, and publication history are available with a finding.</figcaption>
+      </figure>
+    )}
+
+    {slug === 'request' && (
+      <aside class="notice" aria-label="Request form">
+        {requestFormUrl ? (
+          <p><a href={requestFormUrl} rel="noopener noreferrer">Open the public research question request form<span class="sr-only"> (external)</span></a></p>
+        ) : (
+          <p>The public request form will appear here when the site repository is configured.</p>
+        )}
+      </aside>
+    )}
+  </article>
+</Base>

@@ -1,0 +1,295 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import Finding from '../../layouts/Finding.astro';
+import Notice from '../../components/Notice.astro';
+import ResearchDetails from '../../components/ResearchDetails.astro';
+import VerdictToken from '../../components/VerdictToken.astro';
+import { getVerdict } from '../../lib/verdicts';
+import { renderPublicationMarkdown } from '../../lib/markdown';
+import { canonicalOrigin } from '../../lib/site-routes';
+// @ts-ignore The package verifier is a build-time ESM helper shared with the asset hooks.
+import { getFigureMetadata, runVerification } from '../../../scripts/lib/package-assets.mjs';
+
+type FindingEntry = CollectionEntry<'findings'>;
+type PackageRecord = Awaited<ReturnType<typeof runVerification>>[number];
+
+export async function getStaticPaths() {
+  const source = process.env.FINDINGS_SOURCE === 'fixtures' ? 'fixtures' : 'content';
+  const findings = await getCollection('findings');
+  const packages = new Map((await runVerification({ root: process.cwd(), source })).map((record: PackageRecord) => [record.slug, record]));
+  return findings.map((finding) => {
+    const record = packages.get(finding.data.slug);
+    if (!record) throw new Error(`[${finding.data.slug}] Verified publication package is missing.`);
+    return { params: { slug: finding.data.slug }, props: { finding, record, allFindings: findings } };
+  });
+}
+
+const { finding, record, allFindings } = Astro.props as { finding: FindingEntry; record: PackageRecord; allFindings: FindingEntry[] };
+const data = finding.data;
+const isRetracted = data.status === 'retracted';
+const latest = data.history.at(-1)!;
+const entries = new Map(allFindings.map((entry) => [entry.data.slug, entry]));
+const replacement = data.status === 'superseded' && data.superseded_by ? entries.get(data.superseded_by) : undefined;
+const predecessors = allFindings
+  .filter((candidate) => candidate.data.status === 'superseded' && candidate.data.superseded_by === data.slug)
+  .sort((a, b) => a.data.slug.localeCompare(b.data.slug));
+const dateLabel = (value: string) => new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(value));
+const latestDate = dateLabel(latest.published_at);
+const headline = data.headline_verdict === 'mixed' ? data.base_verdict : data.headline_verdict;
+const verdictLabel = data.headline_verdict ? getVerdict(data.headline_verdict).label : null;
+const sentence = !isRetracted ? (data.headline_text || getVerdict(headline).sentence || getVerdict(data.base_verdict).sentence) : null;
+const changeTime = Date.parse(latest.published_at);
+const now = new Date();
+const noteCutoff = new Date(now);
+noteCutoff.setUTCFullYear(now.getUTCFullYear() - 1);
+const recentChangeLabel = !isRetracted && changeTime > noteCutoff.getTime() && changeTime <= now.getTime() ? latest.change_note : null;
+const attention = !isRetracted && (
+  data.execution_status !== 'complete' ||
+  !['pass', 'not_applicable', 'none'].includes(data.diagnostics_status) ||
+  data.findings_status !== 'all_evaluated' ||
+  data.distribution_status !== 'full' ||
+  data.robustness_status === 'incomplete' ||
+  data.reproducibility !== 'pass' ||
+  data.lock_status.status !== 'matched'
+);
+const statuses = !isRetracted ? [
+  ['Execution', data.execution_status],
+  ['Diagnostics', data.diagnostics_status],
+  ['Evaluation', data.findings_status],
+  ['Distribution', data.distribution_status],
+  ['Robustness', data.robustness_status],
+  ['Recipe lock', data.lock_status.status],
+  ['Reproducibility', data.reproducibility],
+] as const : [];
+
+const rendered = isRetracted ? null : await renderPublicationMarkdown(finding.body ?? '', {
+  slug: data.slug,
+  artifacts: record.provenance.artifacts.filter((item: { path: string; csv_path?: string }) => item.path.endsWith('.svg')).map((item: { path: string; csv_path: string; row_filter: { finding_id: string } }) => ({ path: item.path, csvPath: item.csv_path, findingId: item.row_filter.finding_id })),
+  declaredDataPaths: Object.keys(record.provenance.asset_sha256).filter((path) => path.startsWith('data/')),
+  citedFindingIds: data.findings.map((item) => item.id),
+  status: data.status,
+  supersededBy: data.status === 'superseded' ? data.superseded_by : null,
+  knownFindingSlugs: [...entries.keys()],
+  figurePresentation: (figure) => getFigureMetadata(record, figure.path),
+  internalTargetExists: (href: string) => {
+    if (href.startsWith('#')) return true;
+    if (href.startsWith('/')) {
+      const pathname = href.split(/[?#]/, 1)[0];
+      if (pathname === '/' || ['/findings/', '/about/', '/how-to-read/', '/request/', '/sources/', '/changes/'].includes(pathname)) return true;
+      const match = /^\/findings\/([a-z0-9]+(?:-[a-z0-9]+)*)\/$/.exec(pathname ?? '');
+      return Boolean(match && entries.has(match[1]!));
+    }
+    const path = decodeURIComponent(href.split(/[?#]/, 1)[0] ?? '');
+    return Object.hasOwn(record.provenance.asset_sha256, path);
+  },
+});
+
+const narrativeHtml = rendered?.narrativeHtml ?? '';
+const caveatHtml = rendered?.caveatHtml ?? '';
+const researchHtml = rendered?.researchHtml ?? '';
+const currentUrl = new URL(`/findings/${data.slug}/`, canonicalOrigin()).toString();
+const doi = !isRetracted ? record.provenance.bundle.doi : null;
+const bundle = !isRetracted ? record.provenance.bundle : null;
+const csvArtifacts = !isRetracted ? record.provenance.artifacts.filter((artifact: { path: string }) => artifact.path.startsWith('data/') && artifact.path.endsWith('.csv')) : [];
+for (const warning of rendered?.warnings ?? []) console.warn(warning);
+---
+
+  <Finding title={data.question} description={sentence ?? data.retraction_note}>
+  <article class="finding-page" data-pagefind-body>
+    <span class="sr-only" aria-hidden="true" data-pagefind-filter="status">{data.status}</span>
+    {data.headline_verdict && <span class="sr-only" aria-hidden="true" data-pagefind-filter="verdict">{data.headline_verdict}</span>}
+    {data.status !== 'retracted' && data.tags.map((tag) => <span class="sr-only" aria-hidden="true" data-pagefind-filter="tag">{tag}</span>)}
+    {data.status !== 'retracted' && data.provenance_tier && <span class="sr-only" aria-hidden="true" data-pagefind-filter="tier">{data.provenance_tier}</span>}
+    <span class="sr-only" aria-hidden="true" data-pagefind-meta="status">{data.status}</span>
+    <span class="sr-only" aria-hidden="true" data-pagefind-meta="question">{data.question}</span>
+    {verdictLabel && <span class="sr-only" aria-hidden="true" data-pagefind-meta="verdict label">{verdictLabel}</span>}
+    <span class="sr-only" aria-hidden="true" data-pagefind-meta="published date">{latestDate}</span>
+    <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span> Publication record</p>
+    <header class="finding-header">
+      <h1>{data.question}</h1>
+      <div class="finding-verdict" aria-label={isRetracted ? 'Publication lifecycle' : 'Published verdict'}>
+        <VerdictToken verdict={isRetracted ? 'retracted' : data.headline_verdict} />
+        {data.headline_verdict === 'mixed' && <span class="finding-base-verdict"><span>Base verdict</span><VerdictToken verdict={data.base_verdict} /></span>}
+      </div>
+      {!isRetracted && sentence && <p class="finding-headline">{sentence}</p>}
+      {isRetracted && <p class="tombstone-title">{data.title}</p>}
+    </header>
+
+    {data.status === 'superseded' && replacement && (
+      <Notice title="This finding has been superseded" tone="caution">
+        <p>This release has been replaced by <a href={`/findings/${replacement.data.slug}/`}>{replacement.data.question}</a>. The replacement is currently <strong>{replacement.data.status}</strong>.</p>
+        {recentChangeLabel && <p>{recentChangeLabel}</p>}
+      </Notice>
+    )}
+    {isRetracted && <Notice title="This publication was retracted" tone="caution"><p>{data.retraction_note}</p></Notice>}
+    {recentChangeLabel && data.status !== 'superseded' && <Notice title="Recent publication change"><p>{recentChangeLabel}</p></Notice>}
+
+    {attention && (
+      <section class="status-strip" aria-labelledby="status-strip-title">
+        <h2 id="status-strip-title">Run and evidence status</h2>
+        <dl>{statuses.map(([label, value]) => <div><dt>{label}</dt><dd data-status={value}>{value.replaceAll('_', ' ')}</dd></div>)}</dl>
+        {record.provenance.reproducibility.reasons.length > 0 && <p class="status-reasons"><strong>Reproducibility notes:</strong> {record.provenance.reproducibility.reasons.join(' ')}</p>}
+      </section>
+    )}
+
+    {isRetracted ? (
+      <>
+        <section class="tombstone-history" aria-labelledby="history-title">
+          <h2 id="history-title">Publication history</h2>
+          <ol class="history-list">
+            {data.history.map((entry) => (
+              <li>
+                <time datetime={entry.published_at}>{dateLabel(entry.published_at)}</time>
+                <span>{entry.status.charAt(0).toUpperCase() + entry.status.slice(1)}</span>
+                {entry.change_note && <p>{entry.change_note}</p>}
+              </li>
+            ))}
+          </ol>
+        </section>
+        {predecessors.length > 0 && (
+          <section class="predecessors" aria-labelledby="predecessors-title">
+            <h2 id="predecessors-title">Earlier releases</h2>
+            <ul>{predecessors.map((prior) => <li><a href={`/findings/${prior.data.slug}/`}>{prior.data.question}</a><span>Current status: {prior.data.status}</span></li>)}</ul>
+          </section>
+        )}
+      </>
+    ) : (
+      <>
+        {narrativeHtml && <section class="finding-narrative" set:html={narrativeHtml} />}
+        {caveatHtml && <section class="finding-caveat" set:html={caveatHtml} />}
+        {data.findings.filter((item) => item.base_verdict === 'inconclusive' && item.compatible_with?.length).map((item) => (
+          <p class="compatible-values"><strong>{item.id}:</strong> The published result is compatible with the supplied reference values: {item.compatible_with!.join(', ')}.</p>
+        ))}
+
+        {data.limitations.length > 0 && (
+          <section class="limitations" aria-labelledby="limitations-title">
+            <h2 id="limitations-title">Limitations</h2>
+            <ul>{data.limitations.map((limitation) => <li>{limitation}</li>)}</ul>
+          </section>
+        )}
+
+        <ResearchDetails summary="Research details">
+          <div data-pagefind-weight="0.3">
+          {!attention && <>
+            <dl class="status-details">{statuses.map(([label, value]) => <div><dt>{label}</dt><dd>{value.replaceAll('_', ' ')}</dd></div>)}</dl>
+            {record.provenance.reproducibility.reasons.length > 0 && <p class="status-reasons"><strong>Reproducibility notes:</strong> {record.provenance.reproducibility.reasons.join(' ')}</p>}
+          </>}
+          <div class="publisher-research" set:html={researchHtml} />
+          <section class="artifact-list" aria-labelledby="artifacts-title">
+            <h2 id="artifacts-title">Evidence files</h2>
+            {csvArtifacts.length > 0 ? (
+              <ul>{csvArtifacts.map((artifact: { path: string; source_table: string }) => (
+                <li><a href={`/findings/${data.slug}/${artifact.path}`}>{artifact.path.split('/').at(-1)} (CSV)</a><span>Source table: {artifact.source_table}</span></li>
+              ))}</ul>
+            ) : <p>No downloadable CSV artifacts are supplied with this publication.</p>}
+            <p><a href={`/findings/${data.slug}/provenance.json`}>View verified publication provenance (JSON)</a></p>
+            <p><a href="/sources/">Review source terms and attribution</a></p>
+          </section>
+
+          <section class="release-details" aria-labelledby="release-title">
+            <h2 id="release-title">Release and reproducibility</h2>
+            <dl>
+              <div><dt>Published</dt><dd><time datetime={data.published_at}>{latestDate}</time></dd></div>
+              <div><dt>Run ID</dt><dd><code>{bundle.run_id}</code></dd></div>
+              <div><dt>Bundle manifest SHA-256</dt><dd><code>{bundle.manifest_sha256}</code></dd></div>
+              <div><dt>Recipe</dt><dd><code>{bundle.recipe_id}</code></dd></div>
+              <div><dt>Bundle format</dt><dd>{bundle.bundle_format_version}</dd></div>
+              {bundle.doi && <div><dt>DOI</dt><dd><a href={`https://doi.org/${bundle.doi}`}>{bundle.doi}</a></dd></div>}
+            </dl>
+            <p><a href={bundle.public_url} rel="noopener noreferrer">Open the published research bundle</a></p>
+          </section>
+
+          <section class="source-hashes" aria-labelledby="source-hashes-title">
+            <h2 id="source-hashes-title">Publication source hashes</h2>
+            <ul>{Object.entries(record.provenance.source_files).map(([path, digest]) => <li><code>{path}</code><code>{digest as string}</code></li>)}</ul>
+          </section>
+          </div>
+        </ResearchDetails>
+
+        <section class="history-section" aria-labelledby="history-title">
+          <h2 id="history-title">Publication history</h2>
+          <ol class="history-list">
+            {data.history.map((entry) => (
+              <li>
+                <time datetime={entry.published_at}>{dateLabel(entry.published_at)}</time>
+                <span>{entry.status.charAt(0).toUpperCase() + entry.status.slice(1)}</span>
+                {entry.headline_verdict && <VerdictToken verdict={entry.headline_verdict} />}
+                {entry.change_note && <p>{entry.change_note}</p>}
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {predecessors.length > 0 && (
+          <section class="predecessors" aria-labelledby="predecessors-title">
+            <h2 id="predecessors-title">Earlier releases replaced by this finding</h2>
+            <ul>{predecessors.map((prior) => <li><a href={`/findings/${prior.data.slug}/`}>{prior.data.question}</a><span>Current status: {prior.data.status}</span></li>)}</ul>
+          </section>
+        )}
+      </>
+    )}
+
+    {!isRetracted && <section class="citation" aria-labelledby="citation-title">
+      <h2 id="citation-title">Cite this finding</h2>
+      <p id="citation-text">{data.title}. HHP-Lab Findings. {currentUrl} Published {latestDate}. Run {bundle.run_id}.{doi && ` DOI: ${doi}.`}</p>
+      <p><a href={currentUrl}>{currentUrl}</a></p>
+      <button class="citation-copy" type="button" data-copy-citation-target="citation-text" hidden>Copy citation</button>
+      <span class="citation-copy-feedback" data-copy-citation-feedback aria-live="polite"></span>
+    </section>}
+  </article>
+</Finding>
+
+<script src="../../scripts/citation-copy.ts"></script>
+
+<style is:global>
+  .finding-page { --reading-measure: 43rem; }
+  .finding-header { margin-bottom: 2rem; }
+  .finding-header h1 { margin: 0; }
+  .finding-verdict { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.4rem; }
+  .finding-base-verdict { display: inline-flex; align-items: center; gap: .55rem; color: var(--muted); font-size: .72rem; }
+  .finding-headline { max-width: 39rem; margin: 1rem 0 0; color: var(--ink); font-family: var(--serif); font-size: clamp(1.2rem, 2.2vw, 1.55rem); line-height: 1.45; }
+  .finding-status-label { margin: 1rem 0 0; color: var(--muted); font-size: .88rem; }
+  .finding-narrative, .finding-caveat, .publisher-research { max-width: 100%; }
+  .finding-narrative > :first-child, .finding-caveat > :first-child { margin-top: 0; }
+  .finding-caveat { padding-top: .2rem; }
+  .finding-page h2 { margin-top: 2.5rem; font-family: var(--serif); font-size: 1.8rem; font-weight: 400; letter-spacing: -.03em; line-height: 1.15; }
+  .finding-page h3 { font-family: var(--serif); font-size: 1.3rem; font-weight: 400; line-height: 1.2; }
+  .finding-page p, .finding-page li { color: var(--ink-soft); }
+  .finding-page a { overflow-wrap: anywhere; }
+  .status-strip { margin-block: 1.7rem 2rem; padding: 1rem 1.15rem; border: 1px solid var(--rule-dark); background: var(--white); }
+  .status-strip h2 { margin: 0 0 .75rem; font-family: var(--sans); font-size: .75rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+  .status-strip dl, .status-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .7rem 1rem; margin: 0; }
+  .status-strip dt, .status-details dt, .release-details dt { color: var(--muted); font-size: .7rem; font-weight: 700; }
+  .status-strip dd, .status-details dd, .release-details dd { margin: .12rem 0 0; color: var(--ink); font-size: .82rem; font-weight: 650; text-transform: capitalize; }
+  .status-reasons { margin: .8rem 0 0; color: var(--ink-soft); font-size: .82rem; }
+  .compatible-values { padding: .8rem 1rem; border-left: 3px solid var(--rule-dark); background: var(--white); }
+  .limitations, .history-section, .tombstone-history, .predecessors, .citation { margin-top: 2.8rem; padding-top: .3rem; border-top: 1px solid var(--rule); }
+  .limitations ul { padding-left: 1.3rem; }
+  .history-list { display: grid; gap: .8rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  .history-list li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem .8rem; padding: .8rem 0; border-bottom: 1px solid var(--rule); font-size: .82rem; }
+  .history-list time { color: var(--ink); font-weight: 700; }
+  .history-list p { flex: 1 0 100%; margin: 0; }
+  .artifact-list ul, .predecessors ul, .source-hashes ul { display: grid; gap: .7rem; padding-left: 1.2rem; }
+  .artifact-list li span, .predecessors li span { display: block; color: var(--muted); font-size: .75rem; }
+  .figure-download { margin: .7rem 0 0; font-size: .78rem; text-align: right; }
+  .release-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .45rem 1rem; }
+  .release-details dd { overflow-wrap: anywhere; font-weight: 450; text-transform: none; }
+  .release-details code, .source-hashes code { font-size: .76rem; overflow-wrap: anywhere; }
+  .source-hashes li { display: grid; gap: .15rem; }
+  .citation { padding: 1.1rem 1.2rem; background: var(--paper-deep); }
+  .citation h2 { margin-top: 0; font-size: 1.35rem; }
+  .citation p { font-size: .82rem; }
+  .citation p:last-child { margin-bottom: 0; }
+  .citation-copy { min-height: 2.5rem; padding: .5rem .8rem; border: 1px solid var(--rule-dark); color: var(--ink); background: var(--white); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+  .citation-copy-feedback { margin-left: .6rem; color: var(--muted); font-size: .78rem; }
+  @media (max-width: 520px) {
+    .release-details dl { grid-template-columns: 1fr; gap: .1rem; }
+    .release-details dd { margin-bottom: .6rem; }
+  }
+  @media print {
+    .finding-page { width: 100%; }
+    .finding-page .status-strip { break-inside: avoid; }
+    .finding-page .research-details__content { max-width: none; }
+    .finding-page .citation { background: transparent; border: 1px solid #888; }
+  }
+</style>

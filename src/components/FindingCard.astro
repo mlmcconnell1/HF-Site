@@ -1,0 +1,13 @@
+---
+import VerdictToken from './VerdictToken.astro';
+const { href, question, summary, verdict, publishedAt } = Astro.props;
+---
+
+<a class="finding-card" href={href}>
+  <div>
+    <h2 class="finding-card__question">{question}</h2>
+    {summary && <p class="finding-card__summary">{summary}</p>}
+    {publishedAt && <div class="finding-card__meta"><span>Published {publishedAt}</span></div>}
+  </div>
+  <span class="finding-card__verdict"><VerdictToken verdict={verdict} /></span>
+</a>

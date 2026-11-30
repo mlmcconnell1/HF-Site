@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
+  <title id="title">Illustrative finding page map</title>
+  <desc id="desc">Three connected boxes show a research question, a verdict, and supporting evidence.</desc>
+  <rect width="960" height="300" rx="8" fill="#fffefa" />
+  <text x="32" y="42" fill="#5c655f" font-family="system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="2">ILLUSTRATIVE · NOT A RESULT</text>
+  <g fill="#f5f2eb" stroke="#8a958c" stroke-width="2">
+    <rect x="32" y="86" width="250" height="148" rx="6" />
+    <rect x="355" y="86" width="250" height="148" rx="6" />
+    <rect x="678" y="86" width="250" height="148" rx="6" />
+  </g>
+  <g fill="#294c3d" font-family="Georgia, serif" font-size="25">
+    <text x="58" y="144">Research question</text>
+    <text x="421" y="144">Verdict</text>
+    <text x="728" y="144">Evidence</text>
+  </g>
+  <g fill="#39413c" font-family="system-ui, sans-serif" font-size="15">
+    <text x="58" y="178">What was asked?</text>
+    <text x="381" y="178">What does the review say?</text>
+    <text x="710" y="178">What can you inspect?</text>
+  </g>
+  <g fill="none" stroke="#294c3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M294 160h48m-10-10 10 10-10 10" />
+    <path d="M617 160h48m-10-10 10 10-10 10" />
+  </g>
+</svg>

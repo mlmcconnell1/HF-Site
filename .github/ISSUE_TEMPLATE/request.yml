@@ -1,0 +1,56 @@
+name: Suggest a research question
+description: Suggest a homelessness research question for consideration.
+title: "Research question suggestion: "
+labels:
+  - research-question
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggestions are considered for future review; submission does not promise that a question will be studied or published. Do not include personal, confidential, or identifying information.
+  - type: textarea
+    id: question
+    attributes:
+      label: Research question
+      description: State the question as clearly and specifically as you can.
+      placeholder: What would you like the evidence to help clarify?
+    validations:
+      required: true
+  - type: textarea
+    id: why_it_matters
+    attributes:
+      label: Why this question matters
+      description: Share the context or decision the question could inform.
+    validations:
+      required: true
+  - type: input
+    id: geography
+    attributes:
+      label: Geography
+      description: What place or population should the question cover?
+      placeholder: City, county, state, region, or national scope
+    validations:
+      required: true
+  - type: input
+    id: time_period
+    attributes:
+      label: Time period
+      description: What time period should the question cover?
+      placeholder: Years, dates, or a period such as before and after a policy change
+    validations:
+      required: true
+  - type: textarea
+    id: public_sources
+    attributes:
+      label: Relevant public sources (optional)
+      description: Add links to public sources or useful definitions. Do not share private or identifying information.
+    validations:
+      required: false
+  - type: input
+    id: contact_handle
+    attributes:
+      label: Public contact handle (optional)
+      description: Add a public handle only if you want follow-up. Do not include a private email address or other personal information.
+      placeholder: Public username or organization handle
+    validations:
+      required: false

@@ -1,0 +1,169 @@
+{
+  "publication_format_version": 1,
+  "findings": [
+    {
+      "slug": "fixture-inconclusive",
+      "title": "Synthetic fixture: an inconclusive synthetic estimate with a declared reference",
+      "question": "In a simulation, did more outreach change shelter referrals?",
+      "headline_verdict": "inconclusive",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-inconclusive-no-refs",
+      "title": "Synthetic fixture: an inconclusive synthetic estimate with no declared references",
+      "question": "How did simulated outreach visits vary with transit access?",
+      "headline_verdict": "inconclusive",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-inconclusive-outside",
+      "title": "Synthetic fixture: an inconclusive synthetic estimate outside declared references",
+      "question": "In a simulation, did earlier referrals change time to placement?",
+      "headline_verdict": "inconclusive",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-mixed",
+      "title": "Synthetic fixture: a synthetic estimate with mixed robustness checks",
+      "question": "In simulated data, did flexible intake hours change shelter use?",
+      "headline_verdict": "mixed",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-retracted",
+      "title": "Synthetic fixture: a retracted synthetic preview",
+      "question": "In a simulated district, did a referral hotline change wait times?",
+      "headline_verdict": null,
+      "status": "retracted",
+      "tags": [],
+      "published_at": "2026-11-29T20:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-ruled-out",
+      "title": "Synthetic fixture: a synthetic estimate within an example equivalence margin",
+      "question": "In simulated data, did longer drop-in hours change shelter admissions?",
+      "headline_verdict": "no_meaningful_effect",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-superseded",
+      "title": "Synthetic fixture: a superseded synthetic release",
+      "question": "In simulated data, did adding shelter beds change unsheltered counts?",
+      "headline_verdict": "no_meaningful_effect",
+      "status": "superseded",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:30:00Z",
+      "superseded_by": "fixture-supports",
+      "replacement_status": "active",
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-supports",
+      "title": "Synthetic fixture: a synthetic estimate that supports a claim",
+      "question": "In simulated data, did adding shelter beds change unsheltered counts?",
+      "headline_verdict": "supports_claim",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": [
+        "fixture-superseded"
+      ]
+    },
+    {
+      "slug": "fixture-unavailable-check",
+      "title": "Synthetic fixture: a synthetic finding with an unavailable check",
+      "question": "In a simulation, did weekend outreach reach more households?",
+      "headline_verdict": "supports_claim",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-unlocked",
+      "title": "Synthetic fixture: an unlocked synthetic recipe with partial reproducibility",
+      "question": "In simulated data, did a new intake process change the wait for shelter?",
+      "headline_verdict": "supports_claim",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    },
+    {
+      "slug": "fixture-verdict-change",
+      "title": "Synthetic fixture: a synthetic verdict change with recent release history",
+      "question": "In a simulation, did faster referrals lead to earlier shelter intake?",
+      "headline_verdict": "supports_claim",
+      "status": "active",
+      "tags": [
+        "synthetic",
+        "illustration"
+      ],
+      "published_at": "2026-11-29T18:00:00Z",
+      "superseded_by": null,
+      "replacement_status": null,
+      "supersedes": []
+    }
+  ]
+}

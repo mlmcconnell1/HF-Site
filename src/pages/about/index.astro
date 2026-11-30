@@ -1,0 +1,11 @@
+---
+import EditorialPage from '../../components/EditorialPage.astro';
+import content from '../../../editorial/about.md?raw';
+---
+
+<EditorialPage
+  title="About"
+  description="How HHP-Lab Findings presents homelessness research questions, verdicts, and evidence."
+  slug="about"
+  source={content}
+/>

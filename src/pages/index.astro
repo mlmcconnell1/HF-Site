@@ -1,9 +1,47 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import BrowseFinding from '../components/BrowseFinding.astro';
+import { latestPublicationFirst } from '../lib/findings';
+
+const findings = await getCollection('findings');
+const recent = [...findings].sort(latestPublicationFirst).slice(0, 6);
 ---
 
-<Base>
-  <h1>HHP-Lab findings</h1>
-  <p>Research findings and their supporting evidence will appear here.</p>
-  <p><a href="/findings/">Browse findings</a></p>
+<Base title="Homelessness research | HHP-Lab Findings" description="Read published findings on homelessness research and learn how to interpret each result.">
+  <section class="home-intro page-wrap" aria-labelledby="home-title">
+    <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span> HHP-Lab · Public research</p>
+    <h1 id="home-title">Homelessness<br /><em>research.</em></h1>
+    <div class="home-intro__summary">
+      <p>Read published findings on homelessness research. Each page pairs a research question with a plain-language verdict and its supporting evidence.</p>
+      <div class="home-intro__actions">
+        <a class="button button--dark" href="/findings/">Browse findings</a>
+        <a class="button button--outline" href="/how-to-read/">How to read a finding</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="recent-section" aria-labelledby="recent-title">
+    <div class="page-wrap recent-section__inner">
+      <h2 id="recent-title">Recent findings</h2>
+      {recent.length ? (
+        <ul class="recent-findings" aria-label="Most recent findings">
+          {recent.map((finding) => <BrowseFinding finding={finding} headingLevel={3} />)}
+        </ul>
+      ) : (
+        <p>Published homelessness research findings will appear here.</p>
+      )}
+      <a class="recent-section__all" href="/findings/">Browse all findings</a>
+    </div>
+  </section>
 </Base>
+
+<style>
+  .recent-section { --browse-panel: #fffefa; --browse-rule: #c9cec5; --browse-muted: #5c655f; padding-block: 2.5rem 3rem; color: #fffefa; background: #294c3d; }
+  .recent-section__inner { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
+  .recent-section h2 { margin: 0; font-family: var(--serif); font-size: clamp(1.8rem, 3vw, 2.7rem); font-weight: 400; letter-spacing: -.035em; line-height: 1.1; }
+  .recent-findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .recent-section__all { justify-self: start; color: #fffefa; font-size: .88rem; font-weight: 700; }
+  .recent-section__all:hover { color: #f0c45b; }
+  @media (max-width: 760px) { .recent-findings { grid-template-columns: 1fr; } }
+</style>

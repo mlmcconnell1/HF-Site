@@ -1,5 +1,11 @@
 ---
 const isFixtureSource = process.env.FINDINGS_SOURCE === 'fixtures';
+const { title = 'HHP-Lab Findings', description = 'Public research findings from HHP-Lab, with evidence and publication details.' } = Astro.props;
+const isExcludedFromSearch = Astro.url.pathname === '/'
+  || Astro.url.pathname === '/404'
+  || Astro.url.pathname === '/404.html'
+  || Astro.url.pathname === '/findings/'
+  || /^\/findings\/(?:verdict|status)\//.test(Astro.url.pathname);
 ---
 
 <!doctype html>
@@ -7,20 +13,54 @@ const isFixtureSource = process.env.FINDINGS_SOURCE === 'fixtures';
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Public findings from HHP-Lab." />
-    <title>{Astro.props.title ?? 'HHP-Lab Findings'}</title>
+    <meta name="description" content={description} />
+    {isExcludedFromSearch && <meta name="pagefind:exclude" />}
+    <meta name="theme-color" content="#f5f2eb" />
+    <title>{title}</title>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
     {isFixtureSource && (
-      <aside aria-label="Preview content notice">
-        Fixture source selected. Any fixture findings are synthetic development and test content.
+      <aside class="preview-notice" aria-label="Preview content notice">
+        <span class="preview-notice__inner">Preview build · Fixture findings are synthetic development and test content.</span>
       </aside>
     )}
-    <header>
-      <a href="/">HHP-Lab Findings</a>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="wordmark" href="/">
+          <span class="wordmark__seal" aria-hidden="true">H</span>
+          <span class="wordmark__text">HHP-Lab <span>Findings</span></span>
+        </a>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <a href="/findings/" aria-current={Astro.url.pathname.startsWith('/findings') ? 'page' : undefined}>Findings</a>
+          <a href="/findings/#finding-search">Search</a>
+          <a href="/how-to-read/">How to read a finding</a>
+          <a href="/about/">About</a>
+        </nav>
+      </div>
     </header>
-    <main>
+    <main id="main-content" tabindex="-1">
       <slot />
     </main>
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <a class="wordmark wordmark--small" href="/">
+          <span class="wordmark__seal" aria-hidden="true">H</span>
+          <span class="wordmark__text">HHP-Lab <span>Findings</span></span>
+        </a>
+        <p>Research findings, supporting evidence, and publication history.</p>
+        <nav aria-label="Footer navigation">
+          <a href="/findings/">Browse findings</a>
+          <a href="/how-to-read/">Reader guide</a>
+          <a href="/sources/">Data sources</a>
+          <a href="/changes/">Publication history</a>
+          <a href="/request/">Request a question</a>
+        </nav>
+      </div>
+    </footer>
   </body>
 </html>
+
+<style is:global>
+  @import '../styles/site.css';
+</style>

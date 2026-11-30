@@ -24,6 +24,6 @@ const run = (label, entry, ...args) => {
 };
 
 run('Package verification hook', 'scripts/verify-packages.mjs');
-run('Asset sync hook', 'scripts/sync-assets.mjs');
 run('Astro build', 'node_modules/astro/bin/astro.mjs', 'build');
+run('Asset sync hook', 'scripts/sync-assets.mjs');
 run('Pagefind indexing', 'node_modules/pagefind/lib/runner/bin.cjs', '--site', 'dist');

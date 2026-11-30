@@ -1,0 +1,71 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import VerdictToken from './VerdictToken.astro';
+
+type Finding = CollectionEntry<'findings'>;
+interface Props {
+  finding: Finding;
+  headingLevel: 2 | 3;
+}
+
+const { finding, headingLevel } = Astro.props;
+const data = finding.data;
+const latest = data.history[data.history.length - 1];
+const tags = data.status === 'retracted' ? [] : data.tags;
+const geographies = data.status === 'retracted' ? null : data.geographies;
+const tier = data.status === 'retracted' ? null : data.provenance_tier;
+const tierLabel = tier === 'recipe_bundle' ? 'Recipe bundle' : tier === 'legacy_workflow' ? 'Legacy workflow' : null;
+const dateLabel = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(latest.published_at));
+const statusLabel = data.status.charAt(0).toUpperCase() + data.status.slice(1);
+---
+
+<li
+  class="browse-finding"
+  data-finding
+  data-verdict={data.headline_verdict ?? ''}
+  data-status={data.status}
+  data-tags={JSON.stringify(tags)}
+  data-geographies={geographies ?? ''}
+  data-tier={tier ?? ''}
+  data-published-at={latest.published_at}
+>
+  <article class="browse-finding__panel">
+    <div class="browse-finding__heading">
+      {headingLevel === 2
+        ? <h2 class="browse-finding__question"><a href={`/findings/${data.slug}/`}>{data.question}</a></h2>
+        : <h3 class="browse-finding__question"><a href={`/findings/${data.slug}/`}>{data.question}</a></h3>}
+      <span class="browse-finding__verdict" data-verdict-label={data.headline_verdict ?? ''}>
+        <VerdictToken verdict={data.headline_verdict ?? 'retracted'} />
+      </span>
+    </div>
+    <dl class="browse-finding__details">
+      <div><dt>Lifecycle</dt><dd>{statusLabel}</dd></div>
+      <div>
+        <dt>Tags</dt>
+        <dd>{tags.length ? tags.join(', ') : 'No tags available'}</dd>
+      </div>
+      <div><dt>Geography</dt><dd>{geographies ?? 'Unavailable in retracted record'}</dd></div>
+      <div><dt>Provenance tier</dt><dd>{tierLabel ?? 'Unavailable in retracted record'}</dd></div>
+      <div><dt>Latest publication event</dt><dd><time datetime={latest.published_at}>{dateLabel}</time></dd></div>
+    </dl>
+  </article>
+</li>
+
+<style>
+  .browse-finding { min-width: 0; }
+  .browse-finding__panel { height: 100%; padding: 1.45rem; border: 1px solid var(--browse-rule, var(--rule)); background: var(--browse-panel, var(--white)); color: var(--ink); }
+  .browse-finding__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.2rem; }
+  .browse-finding__question { max-width: 38ch; margin: 0; font-family: var(--serif); font-size: clamp(1.25rem, 2vw, 1.7rem); font-weight: 400; letter-spacing: -.025em; line-height: 1.2; }
+  .browse-finding__question a { color: inherit; text-decoration: none; }
+  .browse-finding__question a:hover { text-decoration: underline; text-underline-offset: .18em; }
+  .browse-finding__verdict { flex: 0 0 auto; }
+  .browse-finding__details { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin: 1.2rem 0 0; }
+  .browse-finding__details > div { min-width: min(100%, 8rem); }
+  .browse-finding__details dt { color: var(--browse-muted, var(--muted)); font-size: .64rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+  .browse-finding__details dd { margin: .1rem 0 0; color: var(--ink-soft); font-size: .78rem; line-height: 1.45; }
+  @media (max-width: 520px) {
+    .browse-finding__panel { padding: 1.1rem; }
+    .browse-finding__heading { flex-direction: column; gap: .75rem; }
+    .browse-finding__details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1rem; }
+  }
+</style>

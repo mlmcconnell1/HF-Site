@@ -1,9 +1,9 @@
-import { existsSync, lstatSync, readdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runVerification, stageVerifiedAssets } from './lib/package-assets.mjs';
 
-const publicFindings = new URL('../public/findings', import.meta.url);
-if (existsSync(publicFindings) &&
-    (!lstatSync(publicFindings).isDirectory() || readdirSync(publicFindings).length > 0)) {
-  throw new Error('public/findings must be empty until verified asset staging is implemented');
-}
-
-console.log('Asset sync hook: verified asset staging is pending.');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const source = process.env.FINDINGS_SOURCE ?? 'content';
+const packages = await runVerification({ root, source });
+await stageVerifiedAssets({ root, packages });
+console.log(`Asset sync complete: staged verified assets for ${packages.length} ${source} package(s) into fresh dist/.`);

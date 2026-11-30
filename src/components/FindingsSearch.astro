@@ -1,0 +1,49 @@
+<section class="findings-search" id="finding-search" aria-labelledby="finding-search-title" tabindex="-1">
+  <div class="findings-search__intro">
+    <h2 id="finding-search-title">Search the research record</h2>
+    <p>Search by question, run ID, or terms from the evidence.</p>
+  </div>
+  <form class="findings-search__form" data-pagefind-search-form role="search" hidden>
+    <label class="findings-search__query-label" for="finding-search-query">Search findings and research pages</label>
+    <div class="findings-search__query-row">
+      <input id="finding-search-query" type="search" autocomplete="off" data-pagefind-query />
+      <button type="submit" data-pagefind-submit>Search</button>
+    </div>
+    <div class="findings-search__filters" aria-label="Search filters">
+      <label>Verdict<select data-pagefind-control="verdict"><option value="">Any verdict</option></select></label>
+      <label>Lifecycle status<select data-pagefind-control="status"><option value="">Any status</option></select></label>
+      <label>Tag<select data-pagefind-control="tag"><option value="">Any tag</option></select></label>
+      <label>Provenance tier<select data-pagefind-control="tier"><option value="">Any tier</option></select></label>
+    </div>
+    <p class="findings-search__status" data-pagefind-status role="status" aria-live="polite" aria-atomic="true">Enter a phrase or choose a filter.</p>
+  </form>
+  <noscript><p class="findings-search__status">Search needs JavaScript. The complete findings list follows this section. <a href="#all-findings">Browse all findings</a>.</p></noscript>
+  <ol class="findings-search__results" data-pagefind-results aria-label="Search results"></ol>
+</section>
+
+<script src="../scripts/findings-search.ts"></script>
+
+<style>
+  .findings-search { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 1.2rem 2rem; margin-block: 2rem; padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--rule-dark); background: var(--white); scroll-margin-top: 1rem; }
+  .findings-search:focus { outline: 3px solid var(--green); outline-offset: 3px; }
+  .findings-search__intro h2 { margin: 0; font-family: var(--serif); font-size: 1.65rem; font-weight: 400; letter-spacing: -.03em; }
+  .findings-search__intro p:last-child { color: var(--muted); font-size: .84rem; }
+  .findings-search__form { min-width: 0; }
+  .findings-search__query-label, .findings-search__filters label { display: grid; gap: .35rem; color: var(--ink-soft); font-size: .75rem; font-weight: 700; }
+  .findings-search__query-row { display: flex; gap: .5rem; margin-top: .35rem; }
+  .findings-search input, .findings-search select { min-width: 0; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--rule-dark); border-radius: 0; color: var(--ink); background: var(--white); font: inherit; }
+  .findings-search input { flex: 1; }
+  .findings-search button { padding: .5rem .9rem; border: 1px solid var(--ink); color: var(--white); background: var(--ink); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+  .findings-search button:hover { background: var(--green); }
+  .findings-search input:focus-visible, .findings-search select:focus-visible, .findings-search button:focus-visible, .findings-search a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  .findings-search__filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: .75rem; }
+  .findings-search__filters select { width: 100%; font-size: .8rem; }
+  .findings-search__status { min-height: 1.2em; margin: .7rem 0 0; color: var(--muted); font-size: .78rem; }
+  .findings-search__results { grid-column: 1 / -1; display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+  .findings-search__results:empty { display: none; }
+  .findings-search__result { padding: .85rem 1rem; border-top: 1px solid var(--rule); }
+  .findings-search__result a { color: var(--ink); font-family: var(--serif); font-size: 1.15rem; text-decoration-thickness: .06em; text-underline-offset: .15em; }
+  .findings-search__result-meta { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .35rem 0 0; color: var(--muted); font-size: .75rem; }
+  @media (max-width: 700px) { .findings-search { grid-template-columns: 1fr; gap: .2rem 1rem; } }
+  @media (max-width: 420px) { .findings-search__filters { grid-template-columns: 1fr; } }
+</style>

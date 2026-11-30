@@ -1,0 +1,50 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import BrowseFinding from '../../../components/BrowseFinding.astro';
+import { verdicts } from '../../../lib/verdicts';
+import { latestPublicationFirst } from '../../../lib/findings';
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const findings = await getCollection('findings');
+  const ordinaryVerdicts = verdicts.filter((verdict) => verdict.value !== 'retracted');
+  return ordinaryVerdicts.map((verdict) => ({
+    params: { verdict: verdict.value },
+    props: {
+      verdict,
+      findings: findings
+        .filter((finding) => finding.data.headline_verdict === verdict.value)
+        .sort(latestPublicationFirst),
+    },
+  }));
+}
+
+const { verdict, findings } = Astro.props;
+---
+
+<Base title={`Findings: ${verdict.label} | HHP-Lab`}>
+  <section class="page-wrap listing-page single-filter-page" aria-labelledby="filter-title">
+    <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span> Findings by verdict</p>
+    <div class="listing-heading">
+      <div>
+        <h1 id="filter-title">{verdict.label}</h1>
+        <p class="listing-heading__intro">{findings.length} {findings.length === 1 ? 'finding' : 'findings'}.</p>
+      </div>
+      <a class="text-link" href="/findings/">All findings</a>
+    </div>
+    {findings.length ? (
+      <ul class="filtered-list" aria-label={`Findings with verdict: ${verdict.label}`}>
+        {findings.map((finding) => <BrowseFinding finding={finding} headingLevel={2} />)}
+      </ul>
+    ) : (
+      <p class="filtered-empty">No findings currently have this verdict.</p>
+    )}
+  </section>
+</Base>
+
+<style>
+  .filtered-list { display: grid; gap: .8rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  .filtered-empty { padding-block: 2rem; color: var(--ink-soft); }
+</style>

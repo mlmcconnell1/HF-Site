@@ -1,0 +1,159 @@
+{
+  "publication_format_version": 1,
+  "bundle": {
+    "recipe_id": "synthetic-fixture-inconclusive-outside-recipe",
+    "run_id": "synthetic-fixture-inconclusive-outside-run-001",
+    "manifest_sha256": "6a19fb2fac7eb6d2cf2b1bb674bb0faf037456ccfa72e83b93176276c59a4894",
+    "public_url": "https://example.org/synthetic-bundles/fixture-inconclusive-outside",
+    "doi": null,
+    "bundle_format_version": "1.1",
+    "created_at": "2026-11-29T17:00:00Z",
+    "spec_hash": "124c3e89ca513539bd16ac0801217895096b128867e976201be099ecc60c983a",
+    "component_hashes": {
+      "findings": "55baf7fa9cba5e1ed51f695d4c28ed7e4b793eacf24cbf8f0bfd49aa3d46a6aa"
+    },
+    "lock_status": {
+      "status": "matched",
+      "components": []
+    },
+    "execution_status": "complete",
+    "diagnostics_status": "pass",
+    "findings_status": "all_evaluated",
+    "distribution_status": "full"
+  },
+  "publish_tool_version": "synthetic-fixture-generator/1.0.0",
+  "published_at": "2026-11-29T18:00:00Z",
+  "source_files": {
+    "publications/fixture-inconclusive-outside/publication.yaml": "643438fc6decf692c2136ae40a204ce6e9eedaa7dfcad095fd5141f30ee42b5a",
+    "publications/fixture-inconclusive-outside/narrative.md": "2b32ca94699752a102d346d46cdda571bb675dc0a922baea76e172602bf916e6"
+  },
+  "placeholders": [],
+  "result_values": [
+    {
+      "address": "results/regression_estimates.parquet?analysis=fit&variant=base&term=synthetic_measure",
+      "raw_value": {
+        "analysis": "fit",
+        "variant": "base",
+        "result_key": "fit@base",
+        "term": "synthetic_measure",
+        "estimate": 0.55,
+        "ci_lo": 0.31,
+        "ci_hi": 0.79,
+        "ci_level": 0.95,
+        "units": "synthetic units"
+      }
+    },
+    {
+      "address": "findings.json#finding=synthetic-effect",
+      "raw_value": {
+        "verdict": "inconclusive",
+        "compatible_with": []
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "data/fixture-inconclusive-outside-estimates.csv",
+      "source_table": "results/regression_estimates.parquet",
+      "row_filter": {
+        "finding_id": "synthetic-effect",
+        "result_keys": [
+          "fit@base"
+        ],
+        "base_terms": [
+          "synthetic_measure"
+        ]
+      },
+      "strict_disposition": "included"
+    },
+    {
+      "path": "figures/fixture-inconclusive-outside-estimates.svg",
+      "csv_path": "data/fixture-inconclusive-outside-estimates.csv",
+      "source_table": "results/regression_estimates.parquet",
+      "row_filter": {
+        "finding_id": "synthetic-effect",
+        "result_keys": [
+          "fit@base"
+        ],
+        "base_terms": [
+          "synthetic_measure"
+        ]
+      },
+      "strict_disposition": "included"
+    },
+    {
+      "path": "data/fixture-inconclusive-outside-coefficients.csv",
+      "source_table": "results/regression_estimates.parquet",
+      "row_filter": {
+        "table": "estimate",
+        "result_keys": [
+          "fit@base"
+        ],
+        "terms": [
+          "synthetic_measure"
+        ],
+        "base_terms": [
+          "synthetic_measure"
+        ]
+      },
+      "strict_disposition": "included"
+    },
+    {
+      "path": "data/fixture-inconclusive-outside-fit.csv",
+      "source_table": "results/regression_fit.parquet",
+      "row_filter": {
+        "table": "fit",
+        "result_keys": [
+          "fit@base"
+        ]
+      },
+      "strict_disposition": "included"
+    },
+    {
+      "path": "data/fixture-inconclusive-outside-variants.csv",
+      "source_table": "findings.json",
+      "row_filter": {
+        "table": "variant",
+        "finding_ids": [
+          "synthetic-effect"
+        ]
+      },
+      "strict_disposition": "included"
+    }
+  ],
+  "permission_decisions": [
+    {
+      "path": "results/regression_estimates.parquet",
+      "strict_disposition": "included",
+      "parents": [
+        "results/regression_estimates.parquet"
+      ],
+      "sources": {
+        "synthetic/example": {
+          "row_level": "unknown",
+          "aggregate": "allowed",
+          "terms_origin": "catalog",
+          "evidence": [
+            {
+              "url": "https://example.org/synthetic-source-terms",
+              "reviewed_on": "2026-11-01",
+              "scope": "Synthetic illustration values only; no real source data or findings are included."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "reproducibility": {
+    "status": "pass",
+    "reasons": []
+  },
+  "asset_sha256": {
+    "index.md": "29f3f7f1631e7769d5602115e4f95deefad9dd8373403584cc45cc21087b8ec0",
+    "figures/fixture-inconclusive-outside-estimates.svg": "65e40891bdd0ff0f6ec325c499b466cf522dd05f5ab3bff4873eb25f1120fa31",
+    "data/fixture-inconclusive-outside-estimates.csv": "92365df6d0ecb2819be455704c9b72f1488b139f4128982f0bdf253773ecd214",
+    "data/fixture-inconclusive-outside-coefficients.csv": "92365df6d0ecb2819be455704c9b72f1488b139f4128982f0bdf253773ecd214",
+    "data/fixture-inconclusive-outside-fit.csv": "3cd87640fbf913844f4dd7469536635af37435e3970a61a533194562c63f60ae",
+    "data/fixture-inconclusive-outside-variants.csv": "f496ddd02d5d5dbf5a1cc7e32267f42278f615cfb06408be229431d01952b2a3"
+  }
+}

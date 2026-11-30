@@ -1,0 +1,8 @@
+---
+const { caption, label = 'Figure' } = Astro.props;
+---
+
+<figure class="figure-frame">
+  <div class="figure-frame__content"><slot /></div>
+  {caption && <figcaption><strong>{label}.</strong> {caption}</figcaption>}
+</figure>

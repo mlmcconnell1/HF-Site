@@ -1,8 +1,154 @@
 ---
 import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { verdicts } from '../../lib/verdicts';
+import BrowseFinding from '../../components/BrowseFinding.astro';
+import FindingsSearch from '../../components/FindingsSearch.astro';
+import { latestPublicationFirst } from '../../lib/findings';
+
+const findings = await getCollection('findings');
+const ordered = [...findings].sort(latestPublicationFirst);
+const verdictCounts = verdicts.filter((verdict) => verdict.value !== 'retracted').map((verdict) => ({
+  ...verdict,
+  count: findings.filter((finding) => finding.data.headline_verdict === verdict.value).length,
+}));
+const statuses = ['active', 'superseded', 'retracted'] as const;
+const statusCounts = statuses.map((status) => ({
+  status,
+  count: findings.filter((finding) => finding.data.status === status).length,
+}));
+const retractedCount = statusCounts.find(({ status }) => status === 'retracted')!.count;
+const tags = [...new Set(findings.flatMap((finding) => finding.data.status === 'retracted' ? [] : finding.data.tags))].sort((a, b) => a.localeCompare(b));
+const tiers = [...new Set(findings.flatMap((finding) => finding.data.status === 'retracted' ? [] : finding.data.provenance_tier ? [finding.data.provenance_tier] : []))].sort((a, b) => a.localeCompare(b));
 ---
 
 <Base title="Findings | HHP-Lab">
-  <h1>Findings</h1>
-  <p>Published findings will appear here.</p>
+  <section class="page-wrap listing-page" aria-labelledby="findings-title">
+    <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span> The research record</p>
+    <div class="listing-heading">
+      <div>
+        <h1 id="findings-title">Findings</h1>
+        <p class="listing-heading__intro">Published research questions, verdicts, and the evidence available to examine each result.</p>
+      </div>
+      <a class="text-link" href="/how-to-read/">How to read a finding</a>
+    </div>
+
+    <FindingsSearch />
+
+    <section class="browse-counts" aria-labelledby="verdict-counts-title">
+      <div class="browse-counts__heading">
+        <h2 id="verdict-counts-title">Findings by verdict</h2>
+        <p>{findings.length} total publications</p>
+      </div>
+      <ul class="verdict-counts">
+        {verdictCounts.map(({ value, label, count }) => (
+          <li><a href={`/findings/verdict/${value}/`}><span>{label}</span><strong>{count}</strong></a></li>
+        ))}
+      </ul>
+      <p class="retracted-count"><a href="/findings/status/retracted/">Retracted records (no current verdict): <strong>{retractedCount}</strong></a></p>
+    </section>
+
+    <nav class="status-counts" aria-label="Browse by lifecycle status">
+      <h2>Browse by lifecycle</h2>
+      <ul>
+        {statusCounts.map(({ status, count }) => (
+          <li><a href={`/findings/status/${status}/`}>{status.charAt(0).toUpperCase() + status.slice(1)} <span>{count}</span></a></li>
+        ))}
+      </ul>
+    </nav>
+
+    {ordered.length > 0 && (
+      <section class="finding-filters" aria-labelledby="finding-filters-title" data-finding-filters hidden>
+        <h2 id="finding-filters-title">Filter findings</h2>
+        <form action="/findings/" method="get" data-finding-filter-form>
+          <div class="finding-filters__fields">
+            <label>
+              Verdict
+              <select name="verdict" data-filter="verdict">
+                <option value="">Any verdict</option>
+                {verdictCounts.map(({ value, label }) => <option value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label>
+              Lifecycle status
+              <select name="status" data-filter="status">
+                <option value="">Any status</option>
+                {statuses.map((status) => <option value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}
+              </select>
+            </label>
+            <label>
+              Tag
+              <select name="tag" data-filter="tag">
+                <option value="">Any tag</option>
+                {tags.map((tag) => <option value={tag}>{tag}</option>)}
+              </select>
+            </label>
+            <label>
+              Provenance tier
+              <select name="tier" data-filter="tier">
+                <option value="">Any tier</option>
+                {tiers.map((tier) => <option value={tier}>{tier.replaceAll('_', ' ')}</option>)}
+              </select>
+            </label>
+          </div>
+          <div class="finding-filters__status">
+            <p data-filter-count aria-live="polite" aria-atomic="true">Showing {ordered.length} of {ordered.length} findings.</p>
+            <button type="button" data-filter-reset>Clear filters</button>
+          </div>
+        </form>
+        <p class="finding-filters__empty" data-filter-empty aria-hidden="true" hidden>No findings match these filters. Change or clear a filter to see results.</p>
+      </section>
+    )}
+
+    {ordered.length ? (
+      <section class="all-findings" id="all-findings" aria-labelledby="all-findings-title">
+        <div class="all-findings__heading"><h2 id="all-findings-title">All findings</h2><p>Newest publication event first</p></div>
+        <ul class="all-findings__list" aria-label="All published findings" data-finding-list>
+          {ordered.map((finding) => <BrowseFinding finding={finding} headingLevel={3} />)}
+        </ul>
+      </section>
+    ) : (
+      <section class="empty-state" id="all-findings" aria-labelledby="empty-title">
+        <div>
+          <p class="eyebrow">Index in preparation</p>
+          <h2 id="empty-title">No published findings are available here yet.</h2>
+          <p>When findings are published, this page will list them with equal space for every verdict. You can learn how each result is presented in the reader guide.</p>
+        </div>
+      </section>
+    )}
+  </section>
 </Base>
+
+<script src="../../scripts/findings-filters.ts"></script>
+
+<style>
+  .browse-counts { padding-block: 1.5rem 1.25rem; }
+  .browse-counts__heading, .all-findings__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .browse-counts h2, .status-counts h2, .all-findings h2 { margin: 0; font-family: var(--serif); font-size: 1.55rem; font-weight: 400; letter-spacing: -.025em; }
+  .browse-counts__heading p, .all-findings__heading p { margin: 0; color: var(--muted); font-size: .78rem; }
+  .verdict-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .55rem; margin: .9rem 0 0; padding: 0; list-style: none; }
+  .verdict-counts a { display: flex; min-height: 3.25rem; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .8rem; border: 1px solid var(--rule); color: var(--ink); background: var(--white); font-size: .78rem; text-decoration: none; }
+  .verdict-counts a:hover, .status-counts a:hover { border-color: var(--rule-dark); background: var(--paper-deep); }
+  .verdict-counts strong, .retracted-count strong { font-variant-numeric: tabular-nums; }
+  .retracted-count { margin: .8rem 0 0; font-size: .82rem; }
+  .retracted-count a { color: var(--ink-soft); }
+  .status-counts { padding-block: 1rem 1.4rem; border-top: 1px solid var(--rule); }
+  .status-counts ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+  .status-counts a { display: inline-flex; align-items: center; gap: .7rem; padding: .45rem .7rem; border: 1px solid var(--rule); color: var(--ink); background: var(--white); font-size: .78rem; text-decoration: none; }
+  .status-counts span { font-variant-numeric: tabular-nums; }
+  .finding-filters { margin-block: 1rem 1.5rem; padding: 1.25rem; border: 1px solid var(--rule); background: var(--white); }
+  .finding-filters[hidden], .finding-filters [hidden] { display: none; }
+  .finding-filters h2 { margin: 0; font-family: var(--serif); font-size: 1.45rem; font-weight: 400; letter-spacing: -.025em; }
+  .finding-filters__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .8rem; margin-top: 1rem; }
+  .finding-filters label { display: grid; gap: .35rem; color: var(--ink-soft); font-size: .75rem; font-weight: 700; }
+  .finding-filters select { width: 100%; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--rule-dark); border-radius: 0; color: var(--ink); background: var(--white); font: inherit; }
+  .finding-filters select:focus-visible, .finding-filters button:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  .finding-filters__status { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .8rem; }
+  .finding-filters__status p, .finding-filters__empty { margin: 0; color: var(--muted); font-size: .8rem; }
+  .finding-filters button { padding: .45rem .7rem; border: 1px solid var(--rule-dark); color: var(--ink); background: var(--paper); font: inherit; font-size: .78rem; cursor: pointer; }
+  .finding-filters button:hover { background: var(--paper-deep); }
+  .finding-filters__empty { margin-top: .8rem; }
+  .all-findings { margin-top: .5rem; }
+  .all-findings__list { display: grid; gap: .8rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  @media (max-width: 520px) { .browse-counts__heading, .all-findings__heading { align-items: flex-start; flex-direction: column; gap: .25rem; } }
+</style>

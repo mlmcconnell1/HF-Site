@@ -1,0 +1,80 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { collectPublicSources, httpEvidenceUrl } from '../../lib/site-routes';
+
+const entries = await getCollection('findings');
+const sources = await collectPublicSources(entries);
+const differing = (source: (typeof sources)[number], key: 'row_level' | 'aggregate' | 'terms_origin') =>
+  new Set(source.terms.map((term) => term[key])).size > 1;
+---
+
+<Base title="Data sources | HHP-Lab Findings" description="Public data source terms and evidence used by HHP-Lab findings.">
+  <div class="page-wrap generated-page" data-pagefind-body>
+    <header class="listing-heading">
+      <p class="eyebrow">Public evidence</p>
+      <h1>Data sources</h1>
+      <p class="listing-heading__intro">This index brings together the source terms and public evidence recorded for published findings. Terms are shown as recorded for the specific result artifacts they cover; different terms for one source are kept visible.</p>
+    </header>
+    {sources.length ? (
+      <div class="generated-list">
+        {sources.map((source) => (
+          <section class="generated-record" aria-labelledby={`source-${source.id}`}>
+            <h2 id={`source-${source.id}`}><code>{source.id}</code></h2>
+            {source.terms.length ? (
+              <div class="terms-list">
+                {source.terms.map((terms) => (
+                  <dl class="terms-card">
+                    <div><dt>Row-level use</dt><dd>{terms.row_level}{differing(source, 'row_level') && <span class="term-variation">Different recorded term</span>}</dd></div>
+                    <div><dt>Aggregate use</dt><dd>{terms.aggregate}{differing(source, 'aggregate') && <span class="term-variation">Different recorded term</span>}</dd></div>
+                    <div><dt>Terms origin</dt><dd>{terms.terms_origin}{differing(source, 'terms_origin') && <span class="term-variation">Different recorded origin</span>}</dd></div>
+                  </dl>
+                ))}
+              </div>
+            ) : <p>No public terms were recorded.</p>}
+            <h3>Public evidence</h3>
+            {source.evidence.length ? (
+              <ul class="evidence-list">
+                {source.evidence.map((evidence) => (
+                  <li>
+                    <p>{httpEvidenceUrl(evidence.url) ? <a href={httpEvidenceUrl(evidence.url)!.href} rel="noopener noreferrer">Evidence URL<span class="sr-only"> (external)</span></a> : <span>Evidence URL: <code class="invalid-url">{evidence.url}</code> <span class="term-variation">(not linked; destination is not a valid HTTP(S) URL)</span></span>} · reviewed <time datetime={evidence.reviewed_on}>{evidence.reviewed_on}</time></p>
+                    <p>{evidence.scope}</p>
+                    {evidence.contexts.length > 0 && <details class="evidence-context">
+                      <summary>Context ({evidence.contexts.length} publication/artifact {evidence.contexts.length === 1 ? 'record' : 'records'})</summary>
+                      <ul>
+                        {evidence.contexts.map((context) => <li><a href={`/findings/${context.findingSlug}/`}>{context.findingTitle}</a> · <code>{context.artifact}</code></li>)}
+                      </ul>
+                    </details>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p>No public evidence record was supplied.</p>}
+          </section>
+        ))}
+      </div>
+    ) : (
+      <p class="empty-state">No public source evidence is available yet.</p>
+    )}
+  </div>
+</Base>
+
+<style>
+  .generated-page { padding-block: 3rem 5rem; }
+  .generated-list { display: grid; gap: 1.5rem; }
+  .generated-record { padding: 1.5rem; border: 1px solid var(--rule); background: var(--white); }
+  .generated-record h2 { margin: 0 0 1rem; font-family: var(--serif); font-size: 1.6rem; font-weight: 450; }
+  .generated-record h3 { margin: 1.5rem 0 .65rem; font-size: 1rem; }
+  .terms-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; }
+  .terms-card { display: grid; gap: .7rem; margin: 0; padding: 1rem; background: var(--paper); }
+  .terms-card dt { color: var(--muted); font-size: .76rem; }
+  .terms-card dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem; margin: .15rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
+  .term-variation { color: var(--muted); font-size: .68rem; font-weight: 500; }
+  .evidence-list { margin: 0; padding-left: 1.2rem; }
+  .evidence-list li + li { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+  .evidence-list p { margin: .3rem 0; }
+  .evidence-context { color: var(--muted); font-size: .85rem; }
+  .evidence-context summary { cursor: pointer; }
+  .evidence-context ul { margin: .5rem 0; padding-left: 1.2rem; }
+  .invalid-url { overflow-wrap: anywhere; }
+  code { overflow-wrap: anywhere; }
+</style>

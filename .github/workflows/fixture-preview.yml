@@ -1,0 +1,77 @@
+name: Fixture preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    # Forks do not receive deployment credentials, so deployment is skipped.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build synthetic fixture site
+        run: pnpm build
+        env:
+          FINDINGS_SOURCE: fixtures
+          PUBLIC_SITE_ORIGIN: ${{ vars.CLOUDFLARE_PAGES_PROJECT && format('https://preview-pr-{0}.{1}.pages.dev', github.event.pull_request.number, vars.CLOUDFLARE_PAGES_PROJECT) || '' }}
+      - name: Enforce external-only scripts and styles for the CSP
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class ExternalAssets(HTMLParser):
+              def handle_starttag(self, tag, attributes):
+                  attrs = dict(attributes)
+                  if tag == 'style' or 'style' in attrs or any(name.startswith('on') for name in attrs):
+                      raise ValueError('inline style or event handler')
+                  if tag == 'script' and not attrs.get('src'):
+                      mime = (attrs.get('type') or '').split(';', 1)[0].strip().lower()
+                      if not mime or mime in {'module', 'importmap', 'speculationrules'} or 'javascript' in mime or 'ecmascript' in mime:
+                          raise ValueError('inline executable script')
+
+          for path in Path('dist').rglob('*.html'):
+              try:
+                  ExternalAssets().feed(path.read_text(encoding='utf-8'))
+              except ValueError as exc:
+                  raise SystemExit(f'{path}: {exc} is incompatible with the preview CSP')
+          PY
+      - name: Require main as the Pages production branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          response=$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$CLOUDFLARE_PAGES_PROJECT")
+          production_branch=$(jq -r '.result.production_branch // empty' <<< "$response")
+          if [[ "$production_branch" != "main" ]]; then
+            echo "Refusing fixture deployment: Pages production branch must be main (got '${production_branch:-unset}')." >&2
+            exit 1
+          fi
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+      - name: Deploy PR preview
+        run: >-
+          pnpm dlx wrangler@4.169.1 pages deploy dist
+          --project-name "$CLOUDFLARE_PAGES_PROJECT"
+          --branch "preview-pr-${{ github.event.pull_request.number }}"
+          --commit-hash "$GITHUB_SHA"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}

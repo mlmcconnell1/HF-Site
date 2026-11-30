@@ -1,0 +1,7 @@
+---
+const { label = 'Scrollable data table' } = Astro.props;
+---
+
+<div class="table-frame" role="region" aria-label={label} tabindex="0">
+  <slot />
+</div>
