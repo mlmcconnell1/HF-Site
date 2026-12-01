@@ -240,6 +240,34 @@ function resolveSanitizedFragments(options: MarkdownOptions): Plugin<[], HastRoo
   };
 }
 
+function element(tagName: string, properties: Element['properties'], children: Element['children']): Element {
+  return { type: 'element', tagName, properties, children };
+}
+
+const methodsDisclosures: Plugin<[], HastRoot> = () => (tree) => {
+  const children: HastRoot['children'] = [];
+  let body: Element | undefined;
+
+  for (const node of tree.children) {
+    if (node.type === 'element' && node.tagName === 'h3') {
+      // Keep the fragment in the body so browsers reveal a linked topic.
+      body = element('div', { className: ['research-details__content'], id: node.properties.id }, []);
+      const heading = element('h3', {}, [{ type: 'text', value: plainText(node) }]);
+      children.push(element('details', { className: ['research-details'] }, [
+        element('summary', {}, [heading]),
+        body,
+      ]));
+      continue;
+    }
+
+    if (node.type === 'element' && (node.tagName === 'h1' || node.tagName === 'h2')) body = undefined;
+    if (body && node.type !== 'doctype') body.children.push(node);
+    else children.push(node);
+  }
+
+  tree.children = children;
+};
+
 function publicationPresentation(
   options: PublicationMarkdownOptions,
   figures: MarkdownFigure[],
@@ -250,9 +278,6 @@ function publicationPresentation(
       const expected = new Map(figures.filter((figure) => figure.section === section).map((figure) => [figure.path, figure]));
       const figurePresentation = options.figurePresentation;
       let tableLabel = 'Research table';
-      const element = (tagName: string, properties: Element['properties'], children: Element['children']): Element =>
-        ({ type: 'element', tagName, properties, children });
-
       visit(tree, 'element', (node, index, parent) => {
         if (/^h[2-6]$/.test(node.tagName)) tableLabel = plainText(node).trim() || 'Research table';
         if (!parent || index === undefined) return;
@@ -299,6 +324,7 @@ async function renderSegment(source: string, options: MarkdownOptions, section: 
     .use(rehypeSanitize, markdownSchema)
     .use(resolveSanitizedFragments(options));
   if (publication) processor.use(publicationPresentation(publication.options, publication.figures, section));
+  else if (options.slug === 'data-and-methods') processor.use(methodsDisclosures);
   const result = await processor.use(externalLabels).use(rehypeStringify).process(source);
   return String(result);
 }

@@ -19,7 +19,7 @@ const routeBySlug = {
 const fragmentsBySlug = {
   'how-to-read': new Set(['read-the-verdict-with-the-evidence', 'check-the-limits', 'follow-the-record']),
   'data-and-methods': new Set([
-    'overview', 'metropolitan-statistical-areas', 'continuums-of-care', 'data-sources',
+    'overview', 'sources-and-methods-in-detail', 'metropolitan-statistical-areas', 'continuums-of-care', 'data-sources',
     'homelessness-counts-and-services', 'population-housing-and-local-conditions',
     'geographic-crosswalks', 'matching-dates-and-versions', 'study-specific-methods',
   ]),
@@ -61,7 +61,7 @@ const requestFormUrl = validIssueRepository
 
 <Base title={`${title} | HHP-Lab Findings`} description={description}>
   <article class="finding-article" aria-label={title} data-pagefind-body>
-    <div class="editorial-copy" set:html={rendered.html} />
+    <div class:list={['editorial-copy', { 'methods-copy': slug === 'data-and-methods' }]} set:html={rendered.html} />
 
     {slug === 'how-to-read' && (
       <figure class="figure-frame">

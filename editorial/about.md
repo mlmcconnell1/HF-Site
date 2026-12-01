@@ -6,6 +6,8 @@ This site presents published findings from HHP-Lab on homelessness research. The
 
 HHP-Lab runs the analyses and produces publication packages. This website presents the supplied results with their evidence, caveats, research details, and history. The [reader guide](/how-to-read/) explains the verdicts and publication statuses.
 
+The [Data and methods guide](/data-and-methods/) explains where our numbers come from and how we match them across places and years.
+
 ## Site operator
 
 Site operator, funding, and independence information is pending for the public launch.
