@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveFindingsDirectory } from './source-mode.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const source = process.argv[2] ?? process.env.FINDINGS_SOURCE ?? 'content';
@@ -47,7 +48,7 @@ if (source === 'fixtures') {
 } else {
   const leaked = fixtureSlugs.filter((slug) => findingSlugs.includes(slug));
   if (leaked.length) throw new Error(`content build includes fixture routes: ${leaked.join(', ')}`);
-  const sourceDir = resolve(projectRoot, 'content/findings');
+  const sourceDir = resolveFindingsDirectory(projectRoot, source, process.env.FINDINGS_DIR);
   let contentCount = 0;
   try {
     contentCount = (await readdir(sourceDir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).length;

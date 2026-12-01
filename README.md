@@ -9,6 +9,23 @@ Static research findings site for HHP-Lab. Astro renders the published packages,
 
 Install dependencies with `pnpm install --frozen-lockfile`.
 
+## Local publication handoff
+
+Use `~/HHP-Output/site-findings` as the destination for HHP-Lab's publication packages. Each slug directory holds its `index.md`, `provenance.json`, and any public figures and CSVs. HHP-Lab writes `findings-index.json` alongside the slug directories.
+
+Run your usual `hhplab results publish` command from HHP-Lab with `--dest "$HOME/HHP-Output/site-findings"`. After publishing or updating the packages, regenerate the index from that same destination.
+
+```sh
+cd "$HOME/Source/HHP-Lab"
+.venv/bin/hhplab results publish-index --dest "$HOME/HHP-Output/site-findings"
+
+cd "$HOME/Source/homelessness-facts"
+FINDINGS_DIR="$HOME/HHP-Output/site-findings" pnpm build
+pnpm preview
+```
+
+`FINDINGS_DIR` takes an absolute path to the publication directory. The build reads a verified snapshot of that directory, so the pages, index, and served evidence come from the same input. Rebuild after each new handoff to refresh the local preview.
+
 ## Commands
 
 - `pnpm dev` selects real packages when `content/findings/*/index.md` exists; otherwise it uses fixtures.

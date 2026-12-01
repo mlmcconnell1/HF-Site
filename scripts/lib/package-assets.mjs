@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { lstat, mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import { visit } from 'unist-util-visit';
 import { SaxesParser } from 'saxes';
 import { parseAllDocuments } from 'yaml';
+import { resolveFindingsDirectory } from '../source-mode.mjs';
 
 const digestPattern = /^[a-f0-9]{64}$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -380,13 +382,11 @@ function validateMarkdown(body, slug, assets, files, frontmatter) {
   }
 }
 
-/**
- * Verify source packages and return renderer-ready package records.
- * Records expose provenance/frontmatter, svgMetadata, and the exact verifiedFiles byte snapshots.
- */
-export async function runVerification({ root, source }) {
-  if (!['content', 'fixtures'].includes(source)) throw new Error(`FINDINGS_SOURCE must be "content" or "fixtures", received ${JSON.stringify(source)}`);
+async function verifyCatalog({ root, source, directory }) {
   const repoRoot = resolve(root);
+  const sourceRoot = resolveFindingsDirectory(repoRoot, source, directory);
+  const external = source === 'content' && directory !== undefined;
+  const sourceLabel = external ? sourceRoot : `${source}/findings`;
   const publicFindings = resolve(repoRoot, 'public/findings');
   await rejectSymlinkAncestors(repoRoot, publicFindings, 'public/findings');
   const publicInfo = await lstat(publicFindings).catch((error) => {
@@ -396,30 +396,38 @@ export async function runVerification({ root, source }) {
   if (publicInfo && (!publicInfo.isDirectory() || (await readdir(publicFindings)).length > 0)) {
     throw new Error('public/findings must be empty; refusing to copy unverified content into dist');
   }
-  const sourceRoot = resolve(repoRoot, source, 'findings');
   const indexPath = resolve(sourceRoot, 'findings-index.json');
-  await rejectSymlinkAncestors(repoRoot, sourceRoot, `${source}/findings source path`);
-  const sourceInfo = await lstat(sourceRoot).catch(() => null);
+  const indexLabel = `${sourceLabel}/findings-index.json`;
+  await rejectSymlinkAncestors(external ? parse(sourceRoot).root : repoRoot, sourceRoot, `${sourceLabel} source path`);
+  const sourceInfo = await lstat(sourceRoot).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
   if (!sourceInfo) {
-    if (source === 'fixtures') return [];
-    throw new Error(`${source}/findings is missing`);
+    if (source === 'fixtures') return { packages: [], indexBytes: null };
+    throw new Error(`${sourceLabel} is missing`);
   }
-  if (!sourceInfo.isDirectory() || sourceInfo.isSymbolicLink()) throw new Error(`${source}/findings must be a real directory`);
-  const names = (await readdir(sourceRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  const unexpected = (await readdir(sourceRoot, { withFileTypes: true })).filter((entry) => !entry.isDirectory() && !['findings-index.json', '.gitkeep'].includes(entry.name));
-  if (unexpected.length) throw new Error(`${source}/findings contains unexpected file(s): ${unexpected.map((entry) => entry.name).join(', ')}`);
+  if (!sourceInfo.isDirectory() || sourceInfo.isSymbolicLink()) throw new Error(`${sourceLabel} must be a real directory`);
+  const entries = await readdir(sourceRoot, { withFileTypes: true });
+  const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  const unexpected = entries.filter((entry) => !entry.isDirectory() && !['findings-index.json', '.gitkeep'].includes(entry.name));
+  if (unexpected.length) throw new Error(`${sourceLabel} contains unexpected file(s): ${unexpected.map((entry) => entry.name).join(', ')}`);
   const packages = [];
   for (const name of names) packages.push(await verifyPackage(sourceRoot, sourceRoot, name));
   const indexInfo = await lstat(indexPath).catch(() => null);
-  if (indexInfo && (!indexInfo.isFile() || indexInfo.isSymbolicLink())) throw new Error(`${source}/findings/findings-index.json must be a regular file`);
+  if (indexInfo && (!indexInfo.isFile() || indexInfo.isSymbolicLink())) throw new Error(`${indexLabel} must be a regular file`);
+  let indexBytes;
   let index;
-  try { index = JSON.parse(await readFile(indexPath, 'utf8')); } catch (error) {
-    if (error.code === 'ENOENT' && packages.length === 0) return packages;
-    throw new Error(`${source}/findings/findings-index.json is missing or invalid JSON: ${error.message}`);
+  try {
+    indexBytes = await readFile(indexPath);
+    index = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(indexBytes));
+  } catch (error) {
+    if (error.code === 'ENOENT' && packages.length === 0) return { packages, indexBytes: null };
+    throw new Error(`${indexLabel} is missing or invalid JSON: ${error.message}`);
   }
-  if (!index || index.publication_format_version !== 1 || !Array.isArray(index.findings)) throw new Error(`${source}/findings/findings-index.json must contain publication_format_version 1 and findings[]`);
+  if (!index || index.publication_format_version !== 1 || !Array.isArray(index.findings)) throw new Error(`${indexLabel} must contain publication_format_version 1 and findings[]`);
   const indexed = index.findings.map((entry) => entry?.slug);
-  if (new Set(indexed).size !== indexed.length) throw new Error(`${source}/findings/findings-index.json contains duplicate slugs`);
+  if (new Set(indexed).size !== indexed.length) throw new Error(`${indexLabel} contains duplicate slugs`);
   const actual = packages.map((entry) => entry.slug);
   for (const item of packages) {
     if (item.frontmatter.status === 'superseded' && !actual.includes(item.frontmatter.superseded_by)) {
@@ -428,8 +436,29 @@ export async function runVerification({ root, source }) {
   }
   const missing = actual.filter((slug) => !indexed.includes(slug));
   const stale = indexed.filter((slug) => !actual.includes(slug));
-  if (missing.length || stale.length) throw new Error(`${source}/findings/findings-index.json package set mismatch${missing.length ? `; missing entries: ${missing.join(', ')}` : ''}${stale.length ? `; stale entries: ${stale.join(', ')}` : ''}`);
+  if (missing.length || stale.length) throw new Error(`${indexLabel} package set mismatch${missing.length ? `; missing entries: ${missing.join(', ')}` : ''}${stale.length ? `; stale entries: ${stale.join(', ')}` : ''}`);
+  return { packages, indexBytes };
+}
+
+/** Return verified package records, including the exact bytes and SVG metadata. */
+export async function runVerification(options) {
+  const { packages } = await verifyCatalog(options);
   return packages;
+}
+
+/** Capture an external catalog so rendering and asset staging use the same verified bytes. */
+export async function snapshotExternalFindings(root, directory) {
+  const { packages, indexBytes } = await verifyCatalog({ root, source: 'content', directory });
+  const snapshot = await mkdtemp(join(tmpdir(), 'hhp-site-findings-'));
+  if (indexBytes) await writeFile(join(snapshot, 'findings-index.json'), indexBytes, { flag: 'wx' });
+  for (const { slug, verifiedFiles } of packages) {
+    for (const [path, bytes] of verifiedFiles) {
+      const destination = join(snapshot, slug, path);
+      await mkdir(dirname(destination), { recursive: true });
+      await writeFile(destination, bytes, { flag: 'wx' });
+    }
+  }
+  return snapshot;
 }
 
 /** Return decoded accessible SVG metadata, its provenance record, and contained SVG/CSV file paths. */

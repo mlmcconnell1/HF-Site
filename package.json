@@ -16,7 +16,7 @@
     "check:links": "python3 scripts/check-internal-links.py dist",
     "check:source-build": "node scripts/check-source-build.mjs",
     "test:ci": "playwright test --config tests/playwright.config.mjs",
-    "test:negative": "node --test tests/package-negative.test.mjs tests/schema-negative.test.mjs tests/content-pr-guard.test.mjs tests/internal-link-negative.test.mjs"
+    "test:negative": "node --test tests/package-negative.test.mjs tests/schema-negative.test.mjs tests/content-pr-guard.test.mjs tests/internal-link-negative.test.mjs tests/local-handoff.test.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

@@ -6,7 +6,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = process.env.FINDINGS_SOURCE ?? 'content';
 
 try {
-  const packages = await runVerification({ root, source });
+  const packages = await runVerification({ root, source, directory: process.env.FINDINGS_DIR });
   console.log(`Package verification passed: ${packages.length} ${source} package(s).`);
 } catch (error) {
   console.error(`Package verification failed: ${error instanceof Error ? error.message : String(error)}`);

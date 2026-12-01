@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Loader } from 'astro/loaders';
+import { resolveFindingsDirectory } from '../../scripts/source-mode.mjs';
 import { findingsIndexSchema, publicationSchema, type FindingsIndex, type Publication } from './publication-schema';
 
 const indexName = 'findings-index.json';
@@ -12,18 +13,13 @@ export function latestPublicationFirst(a: { data: Publication }, b: { data: Publ
   return time(b.data) - time(a.data) || a.data.slug.localeCompare(b.data.slug);
 }
 
-function selectedSource(): 'content' | 'fixtures' {
-  const source = process.env.FINDINGS_SOURCE ?? 'content';
-  if (source !== 'content' && source !== 'fixtures') {
-    throw new Error(`FINDINGS_SOURCE must be "content" or "fixtures", received "${source}"`);
-  }
-  return source;
+function findingsDirectory(root: string): string {
+  return resolveFindingsDirectory(root, process.env.FINDINGS_SOURCE ?? 'content', process.env.FINDINGS_DIR);
 }
 
 export async function readFindingsIndex(root = process.cwd()): Promise<Uint8Array | null> {
-  const sourceDirectory = selectedSource();
   try {
-    return await readFile(resolve(root, sourceDirectory, 'findings', indexName));
+    return await readFile(resolve(findingsDirectory(root), indexName));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
@@ -60,7 +56,7 @@ function parseIndex(bytes: Uint8Array): FindingsIndex {
   return result.data;
 }
 
-function checkGraphAndIndex(entries: Array<{ id: string; filePath?: string; data: Record<string, unknown> }>, root: string, source: 'content' | 'fixtures', indexBytes: Uint8Array | null): void {
+function checkGraphAndIndex(entries: Array<{ id: string; filePath?: string; data: Record<string, unknown> }>, root: string, sourcePath: string, indexBytes: Uint8Array | null): void {
   const pages = new Map<string, Publication>();
   for (const entry of entries) {
     const page = parsePage(entry.id, entry.data);
@@ -102,7 +98,7 @@ function checkGraphAndIndex(entries: Array<{ id: string; filePath?: string; data
 
   if (indexBytes === null) {
     if (pages.size > 0) {
-      throw new Error(`/${indexName} is required when ${source}/findings contains packages`);
+      throw new Error(`/${indexName} is required when ${sourcePath} contains packages`);
     }
     return;
   }
@@ -155,9 +151,8 @@ export function createFindingsLoader(loader: Loader): Loader {
     ...loader,
     name: 'validated-findings-glob-loader',
     load: async (context) => {
-      const source = selectedSource();
       const root = fileURLToPath(context.config.root);
-      const sourcePath = resolve(root, source, 'findings');
+      const sourcePath = findingsDirectory(root);
       // Clear entries from another source and legacy entries with Astro-managed images.
       for (const entry of context.store.values()) {
         const expected = resolve(sourcePath, entry.id, 'index.md');
@@ -173,7 +168,7 @@ export function createFindingsLoader(loader: Loader): Loader {
           set: ({ id, data, body, filePath, digest }) => store.set({ id, data, body, filePath, digest }),
         },
       });
-      checkGraphAndIndex(context.store.values(), root, source, await readFindingsIndex(root));
+      checkGraphAndIndex(context.store.values(), root, sourcePath, await readFindingsIndex(root));
     },
   };
 }

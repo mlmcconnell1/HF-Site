@@ -137,10 +137,12 @@ export async function runContentGuard({ cwd = root, base, head }) {
     validatePackageRewrite({ slug, previous, next, ...change });
   }
 
+  const verificationEnv = { ...process.env, FINDINGS_SOURCE: 'content' };
+  delete verificationEnv.FINDINGS_DIR;
   const verification = spawnSync(process.execPath, ['scripts/verify-packages.mjs'], {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, FINDINGS_SOURCE: 'content' },
+    env: verificationEnv,
     stdio: 'inherit',
   });
   if (verification.error) throw verification.error;

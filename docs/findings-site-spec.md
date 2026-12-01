@@ -117,9 +117,14 @@ One collection, `findings`, loaded with
 `glob({ pattern: '*/index.md', base: './content/findings' })`. The entry id
 must equal the directory name, which must equal the frontmatter `slug`.
 
-When `FINDINGS_SOURCE=fixtures` is set, the loader base switches to
-`./fixtures/findings`. Local dev uses fixtures by default until real content
-exists.
+An explicit `FINDINGS_DIR` sets the content-mode source to an absolute path
+such as `~/HHP-Output/site-findings`. HHP-Lab writes the public packages and
+index there. The local build verifies and snapshots them before Astro renders.
+See the [local publication handoff](../README.md#local-publication-handoff).
+
+When `FINDINGS_SOURCE=fixtures` is set, the loader base is
+`./fixtures/findings`. Local dev uses fixtures by default until a handoff
+directory is configured or real packages are available in the checkout.
 
 ### 4.2 Schema
 

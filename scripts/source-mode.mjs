@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 
 const validSources = new Set(['content', 'fixtures']);
 
@@ -52,6 +52,13 @@ function hasRealPackages(root) {
     );
 }
 
+export function resolveFindingsDirectory(root, source, directory) {
+  validateSource(source, 'FINDINGS_SOURCE');
+  if (source !== 'content' || directory === undefined) return resolve(root, source, 'findings');
+  if (!isAbsolute(directory)) throw new Error('FINDINGS_DIR must be an absolute path to a publication directory');
+  return resolve(directory);
+}
+
 export function resolveSourceMode({ command, args = [], root, env = process.env }) {
   if (!['dev', 'check', 'build'].includes(command)) {
     throw new Error(`Unsupported site command "${command}"`);
@@ -61,9 +68,13 @@ export function resolveSourceMode({ command, args = [], root, env = process.env 
   const requestedSource = explicitSource !== undefined
     ? validateSource(explicitSource, '--source')
     : validateSource(env.FINDINGS_SOURCE, 'FINDINGS_SOURCE');
-  const source = requestedSource ?? (command === 'dev' && !hasRealPackages(root)
+  const source = requestedSource ?? (command === 'dev' && env.FINDINGS_DIR === undefined && !hasRealPackages(root)
     ? 'fixtures'
     : 'content');
 
-  return { source, forwardedArgs };
+  const directory = source === 'content' && env.FINDINGS_DIR !== undefined
+    ? resolveFindingsDirectory(root, source, env.FINDINGS_DIR)
+    : undefined;
+
+  return { source, directory, forwardedArgs };
 }

@@ -16,7 +16,11 @@ type PackageRecord = Awaited<ReturnType<typeof runVerification>>[number];
 export async function getStaticPaths() {
   const source = process.env.FINDINGS_SOURCE === 'fixtures' ? 'fixtures' : 'content';
   const findings = await getCollection('findings');
-  const packages = new Map((await runVerification({ root: process.cwd(), source })).map((record: PackageRecord) => [record.slug, record]));
+  const packages = new Map((await runVerification({
+    root: process.cwd(),
+    source,
+    directory: process.env.FINDINGS_DIR,
+  })).map((record: PackageRecord) => [record.slug, record]));
   return findings.map((finding) => {
     const record = packages.get(finding.data.slug);
     if (!record) throw new Error(`[${finding.data.slug}] Verified publication package is missing.`);
