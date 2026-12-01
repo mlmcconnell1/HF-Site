@@ -79,7 +79,7 @@ const rendered = isRetracted ? null : await renderPublicationMarkdown(finding.bo
     if (href.startsWith('#')) return true;
     if (href.startsWith('/')) {
       const pathname = href.split(/[?#]/, 1)[0];
-      if (pathname === '/' || ['/findings/', '/about/', '/how-to-read/', '/request/', '/sources/', '/changes/'].includes(pathname)) return true;
+      if (pathname === '/' || ['/findings/', '/about/', '/how-to-read/', '/data-and-methods/', '/request/', '/sources/', '/changes/'].includes(pathname)) return true;
       const match = /^\/findings\/([a-z0-9]+(?:-[a-z0-9]+)*)\/$/.exec(pathname ?? '');
       return Boolean(match && entries.has(match[1]!));
     }

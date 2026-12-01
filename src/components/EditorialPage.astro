@@ -5,23 +5,29 @@ import { renderEditorialMarkdown } from '../lib/markdown';
 interface Props {
   title: string;
   description: string;
-  slug: 'how-to-read' | 'about' | 'request';
+  slug: 'how-to-read' | 'data-and-methods' | 'about' | 'request';
   source: string;
 }
 
 const { title, description, slug, source } = Astro.props;
 const routeBySlug = {
   'how-to-read': '/how-to-read/',
+  'data-and-methods': '/data-and-methods/',
   about: '/about/',
   request: '/request/',
 } as const;
 const fragmentsBySlug = {
   'how-to-read': new Set(['read-the-verdict-with-the-evidence', 'check-the-limits', 'follow-the-record']),
+  'data-and-methods': new Set([
+    'overview', 'metropolitan-statistical-areas', 'continuums-of-care', 'data-sources',
+    'homelessness-counts-and-services', 'population-housing-and-local-conditions',
+    'geographic-crosswalks', 'matching-dates-and-versions', 'study-specific-methods',
+  ]),
   about: new Set(['how-findings-are-presented', 'evidence-and-changes']),
   request: new Set(['what-to-include', 'what-happens-next']),
 } as const;
 const knownRoutes = new Set([
-  '/findings/', '/how-to-read/', '/about/', '/request/', '/sources/', '/changes/',
+  '/findings/', '/how-to-read/', '/data-and-methods/', '/about/', '/request/', '/sources/', '/changes/',
 ]);
 
 function internalTargetExists(href: string): boolean {
