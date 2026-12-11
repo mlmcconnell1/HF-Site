@@ -3,7 +3,7 @@
 Revision: 2
 Status: target specification for implementation
 Depends on: `docs/results-publication-spec.md` (rev 3), the publication package contract
-Repository: new, separate repo (working name `hhp-findings-site`)
+Repository: `mlmcconnell1/HF-Site`
 
 ---
 
@@ -66,7 +66,7 @@ suite (§14) like any other change.
 ## 3. Repository layout
 
 ```text
-hhp-findings-site/
+HF-Site/
   content/
     findings/                 # `publish` destination and collection base
       <slug>/                  # publication packages

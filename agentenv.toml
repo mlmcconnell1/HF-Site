@@ -80,12 +80,12 @@ default_branch = "main"
 
 [forge]
 provider = "github"
-repository = "mlmcconnell1/agentenv"
+repository = "mlmcconnell1/HF-Site"
 policy = "check-only"
 allow_create = false
 
 [forge.github]
-visibility = "private"
+visibility = "public"
 issues = true
 wiki = false
 delete_branch_on_merge = true

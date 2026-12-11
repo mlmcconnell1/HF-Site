@@ -12,9 +12,8 @@ To enable previews, configure the `CLOUDFLARE_ACCOUNT_ID` and
 `CLOUDFLARE_API_TOKEN` repository secrets, and the
 `CLOUDFLARE_PAGES_PROJECT` repository variable. The token needs Cloudflare
 Pages Edit permission. Restrict it to the account that owns the preview
-project. The current repository origin points to an unrelated agentenv
-repository, and no Pages project or domain is established; these steps require
-the correct repository and Cloudflare account to be connected.
+project. Create the Cloudflare Pages project before configuring the preview
+workflow in `mlmcconnell1/HF-Site`.
 
 The output directory is `dist/`; the build uses `pnpm build` and the committed
 pnpm lockfile. The workflow supplies the branch alias as `PUBLIC_SITE_ORIGIN`

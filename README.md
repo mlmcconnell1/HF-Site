@@ -19,7 +19,7 @@ Run your usual `hhplab results publish` command from HHP-Lab with `--dest "$HOME
 cd "$HOME/Source/HHP-Lab"
 .venv/bin/hhplab results publish-index --dest "$HOME/HHP-Output/site-findings"
 
-cd "$HOME/Source/homelessness-facts"
+cd "$HOME/Source/HF-Site"
 FINDINGS_DIR="$HOME/HHP-Output/site-findings" pnpm build
 pnpm preview
 ```
