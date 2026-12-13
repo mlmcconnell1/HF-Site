@@ -5,7 +5,9 @@ for approved research releases. Keep the readable site, verified figures,
 small tables and provenance on Cloudflare Workers. Reviewers should be able
 to download the exact evidence even when the development machine is offline.
 
-The pilot is pending. No account, deposit, DOI or public access is implied.
+The [synthetic archive pilot](zenodo-pilot.md) covers local validation and
+anonymous reads. Our own two-version sandbox publication is still pending.
+No production account, deposit, DOI or public release is implied.
 Track the decision and rollout in `homelessness-facts-public-evidence-q36`.
 
 ## Where the files belong

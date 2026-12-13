@@ -1,0 +1,77 @@
+import { createServer } from 'node:http';
+import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { studies, chart, evidence } from './studies.mjs';
+import { render as editorial } from './editorial.mjs';
+import { render as journalism } from './journalism.mjs';
+import { render as policy } from './policy.mjs';
+
+const concepts = [
+  ['a', 'Editorial Research', editorial],
+  ['b', 'Data Journalism', journalism],
+  ['c', 'Public Policy Review', policy],
+];
+const shared = readFileSync(new URL('./review.css', import.meta.url), 'utf8');
+const route = (key, page, id) => '/' + key + '/' + (page === 'home' ? '' : page === 'topic' ? 'shelter/' : id + '/');
+
+function layout(title, bar, html, css = '') {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex,nofollow"><title>${title} · HHP-Lab design review</title>
+    <style>${css}\n${shared}</style></head><body>
+    <a class="skip" href="#main">Skip to content</a>
+    <nav aria-label="Compare design concepts" class="trial">${bar}</nav>
+    ${html}</body></html>`;
+}
+
+export function pages(stories) {
+  const output = new Map();
+  for (const [page, story] of [['home', stories[0]], ['topic', stories[0]], ...stories.map(s => ['finding',s])]) {
+    const compare = route('compare', page, story.id);
+    const current = page === 'home' ? 'Home' : page === 'topic' ? 'Shelter' : story.label;
+    const bar = selected => `<span>Design trial · Illustrative copy</span>` +
+      [...concepts, ['compare', 'Compare']].map(([key, name]) =>
+        `<a href="${route(key,page,story.id)}" target="_top" ${key === selected ? 'aria-current="page"' : ''}>${key === 'compare' ? name :
+          key.toUpperCase() + '<span> · ' + name + '</span>'}</a>`).join('');
+    for (const [key, name, render] of concepts) {
+      const url = (section, id = story.id) => route(key, section, id);
+      const {css,html} = render({ page, stories, story, url, chart, evidence });
+      output.set(url(page), layout(name + ' · ' + current, bar(key), html, css));
+    }
+    const sections = [['Home', '/compare/'], ['Topic', '/compare/shelter/'],
+      ...stories.map(s => [s.label, route('compare','finding',s.id)])];
+    output.set(compare, layout('Compare · ' + current, bar('compare'), `<main id="main" class="comparison">
+      <h1>One story, three designs</h1>
+      <p>Compare the same page at narrow widths. Open a design heading for the full view.</p>
+      <nav aria-label="Page to compare">${sections.map(([label,path]) => `<a href="${path}" ${path===compare?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
+      <div>${concepts.map(([key,name]) => {
+        const path = route(key,page,story.id);
+        return `<section><h2><a href="${path}">${key.toUpperCase()} · ${name} ↗</a></h2>
+          <iframe title="${name} · ${current}" src="${path}"></iframe></section>`;
+      }).join('')}</div></main>`));
+  }
+  return output;
+}
+
+export function serve(output) {
+  // Only rendered pages are reachable. Never serve the package tree or dist/.
+  return createServer((request, response) => {
+    const path = request.url.split('?')[0];
+    if (path === '/') return response.writeHead(302, { Location: '/compare/' }).end();
+    const html = output.get(path);
+    response.writeHead(html ? 200 : 404, {
+      'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+      'X-Robots-Tag':'noindex, nofollow',
+    });
+    response.end(html ?? 'Unknown design trial page');
+  });
+}
+
+if (import.meta.main) {
+  const host = process.env.CONCEPT_HOST || '127.0.0.1';
+  const port = Number(process.env.CONCEPT_PORT || 4360);
+  const directory = process.env.FINDINGS_DIR || resolve('.astro/design-input');
+  const output = pages(await studies(directory));
+  serve(output).listen(port, host, () => console.log('Local design review at http://' + host + ':' + port + '/compare/'));
+}

@@ -1,0 +1,95 @@
+// Design trial only. Bind illustrative copy to the exact reviewed study texts.
+// This module is deliberately outside src/ and the publication pipeline.
+import { createHash } from 'node:crypto';
+import { runVerification } from '../scripts/lib/package-assets.mjs';
+
+const drafts = [
+  {
+    id: 'shelter-beds-same-year',
+    hash: '3abc9de03d292308a486cba9055cfd74aedac93ee106bbd6eaee004cb3eb516c',
+    label: 'Same year',
+    title: 'When shelters added beds, did fewer people sleep outside that year?',
+    answer: 'The study found no clear direction. For every 100 additional beds, the estimates allow for a small decrease or increase in the number of people counted outside.',
+    caveat: 'A one-night count cannot tell us who moved indoors or whether added beds caused a change.',
+  },
+  {
+    id: 'shelter-beds-one-year-lag',
+    hash: 'd5c3daff276504d212be8b6b9b7205f7f7ba1c2d81108ebd9c51014d8237ea3f',
+    label: 'Following year',
+    title: 'Did fewer people sleep outside the year after shelters added beds?',
+    answer: 'Looking a year later still leaves room for a small decrease or increase in the count.',
+    caveat: 'The study tracked areas, not individuals. Its sample overlaps with the same-year study.',
+  },
+  {
+    id: 'shelter-capacity-after-prior-unsheltered-rise',
+    hash: 'b6d8e675e32a8417305c58345efa5576065b315c4228426ba54661a1864f5a44',
+    label: 'After a rise',
+    title: 'After a rise in unsheltered homelessness, did counts change more where shelters expanded?',
+    answer: 'The study could not tell whether the next count rose or fell more in places that expanded shelter than in places with stable capacity.',
+    caveat: 'This exploratory comparison was chosen after examining the data. An unusually high count may fall again on its own.',
+  },
+];
+
+export async function studies(directory) {
+  const records = await runVerification({ root: process.cwd(), source: 'content', directory });
+  return drafts.map(draft => {
+    const record = records.find(r => r.slug === draft.id);
+    const bytes = record?.verifiedFiles.get('index.md');
+    if (!bytes || createHash('sha256').update(bytes).digest('hex') !== draft.hash) {
+      throw new Error('Design trial requires the reviewed December shelter handoff for ' + draft.id);
+    }
+    const { question, published_at, history, reproducibility } = record.frontmatter;
+    const text = bytes.toString();
+    const summary = text.match(/^(Across \d+ study areas,|For a metro with the study’s).*$/m)[0].replaceAll('**', '');
+    const groups = text.match(/(?:Across|comparisons across) (\d+) (?:augmented metro )?study areas/)[1];
+    const response = draft === drafts[2];
+    // Use the publisher's displayed interval, including the third study's
+    // median-rate translation rather than the regression coefficient units.
+    const [mid, low, high] = [...summary.matchAll(/(\d+(?:\.\d+)?) (more|fewer)/g)]
+      .map(([, value, direction]) => (direction === 'more' ? 1 : -1) * Number(value));
+    if (!(low < mid && mid < high && low < 0 && high > 0)) throw new Error('Unexpected published interval');
+    return {
+      ...draft, summary, question, mid, low, high, response, reproducibility,
+      scope: groups + ' study areas · ' + (response ? '2013–2020 and 2025 counts' : '2010–2025'),
+      date: new Date(published_at).toLocaleDateString('en-US', {dateStyle:'long', timeZone:'UTC'}),
+      run: history[0].run_id, manifest: history[0].manifest_sha256,
+      unit: response ? 'Difference in later change per 100 people initially counted as unsheltered, at the median starting rate'
+        : 'Change in people counted as unsheltered per 100 additional year-round beds',
+    };
+  });
+}
+
+const words = n => Math.abs(n) + (n < 0 ? ' fewer' : ' more');
+
+export function chart(s) {
+  const limit = s.response ? 80 : 5;
+  const pos = n => (n / limit + 1) * 50;
+  return `<figure class="interval">
+    <div class="interval-label">${s.label} · 95% confidence interval</div>
+    <strong>${s.unit}</strong>
+    <div class="interval-axis" aria-hidden="true">
+      <div class="interval-range" style="left:${pos(s.low)}%;right:${100-pos(s.high)}%"></div>
+      <span style="left:${pos(s.mid)}%">${words(s.mid)}</span>
+      <div class="interval-scale"><b>−${limit}</b><b>0</b><b>+${limit}</b></div>
+    </div>
+    <figcaption>Estimate · ${words(s.mid)}<br>Range · <b>${words(s.low)} to ${words(s.high)}</b>.
+      The interval includes zero.${s.response ? ' Bed growth above 5% compared with changes within ±5%.' : ''}
+      <small>HHP-Lab · ${s.scope}</small>
+    </figcaption>
+  </figure>`;
+}
+
+export function evidence(s) {
+  return `<details id="evidence" class="record"><summary>Check the evidence and citation</summary>
+    <p><b>Original question</b><br>${s.question}</p>
+    <p>${s.summary}</p>
+    <p>${s.response ? 'Outcome years exclude 2021–2024. The groups differed in bed growth after an initial rise in the count.' :
+      'These comparisons track changes within areas, accounting for population and unemployment. Comparisons involving 2021 were excluded.'}
+      The counts are snapshots of one night. Neither a decline nor an increase can be attributed to shelter expansion from this comparison alone.</p>
+    <p><b>What would change the conclusion?</b> A narrower range consistently on one side of zero across plausible comparisons would help establish direction. Causation would still require a design that addresses other explanations.</p>
+    <p><b>Publisher replay status · ${s.reproducibility}</b>. Recipe unlocked.
+    This local preview does not provide a public archive or independent verification.</p>
+    <p><b>Internal citation</b><br>HHP-Lab. ${s.question} ${s.date}.<br>
+    Run <code>${s.run}</code><br>Manifest SHA-256 <code>${s.manifest}</code></p>
+  </details>`;
+}

@@ -1,0 +1,123 @@
+# From public questions to shelter findings
+
+Use the [charter](site-direction.md) for the seven questions and editorial
+tests. This map is a local design trial. It does not reclassify the publisher's
+tags or indicate that anything has been released.
+
+| Primary topic | Entry point in the trial | Related path |
+| --- | --- | --- |
+| Shelter and temporary housing | All three studies below | How counts work, geographic boundaries and timing |
+| Understanding the numbers | Explain one-night counts on the study page | Link back to the relevant estimates |
+| Geography and migration | Explain the geographic units on the study page | Explain why areas differ across studies |
+| Housing affordability | Await a study | Do not infer rent effects from bed capacity |
+| Public spending and effectiveness | Await a study | Bed counts do not measure costs |
+| Mental health and substance use | Await a study | No inference about individual circumstances |
+| Policy and interventions | Await a policy evaluation | Association alone cannot establish program impact |
+
+Only the first row has primary studies here. Expose the two explanations in
+context. Avoid empty navigation entries. As coverage grows, show additional
+populated topics, with secondary links to one canonical record per slug.
+
+| Reader's question | Finding slug | Comparison to keep visible |
+| --- | --- | --- |
+| Did counts change in the same year? | `shelter-beds-same-year` | Changes within an area, over the same interval as bed changes |
+| What about the following year? | `shelter-beds-one-year-lag` | Changes within an area, one interval later |
+| What happened after a prior rise? | `shelter-capacity-after-prior-unsheltered-rise` | Expansion versus stable capacity after an increase in unsheltered homelessness |
+
+The first pair can share an axis with matching units. Samples vary and can
+overlap. They are not independent replications. Keep the third study on a
+separate scale. It compares groups under different eligibility rules.
+
+## When the catalog changes
+
+- **Empty** — give the mission and a route to suggest a question. Never
+  silently substitute trial content on a production page.
+- **Sparse** — lead with one relevant question and link the other time
+  windows. Preserve the full latest-first index and advanced filters.
+- **Growing** — check source eligibility and lifecycle before featuring a
+  story. Expose date, caveats and limitations next to the answer and chart.
+  Preserve secondary topic links without duplicating results.
+- **Corrected or superseded** — show status, revision date and successor
+  before the old conclusion. Preserve the old URL in search and history.
+- **Retracted** — remove the result from feature slots and summaries. Link
+  to its dated notice from history without exposing withdrawn evidence.
+
+For comparisons, use the same three local studies in every concept, with
+the same-year question as the entry point. The distinction between the two
+time windows must be visible before clicking. Include marked illustrative
+copy, a data equivalent for each graph and an explicit verification limit.
+
+## Review the prototypes
+
+Use the three-study shelter handoff from 12 December 2026. Each concept
+uses the same verified package bytes. The draft questions and summaries
+are for evaluating layout and comprehension. They have no publication
+authority. The prototype checks the Markdown digests so later findings
+cannot silently inherit earlier interpretations.
+
+From the repo root, use the Node and pnpm versions in the README. Set
+`FINDINGS_DIR` to the absolute path of the trial findings directory with
+`findings-index.json`, or use an existing private copy in the ignored
+`.astro/design-input/` directory. The repository omits these inputs.
+
+```sh
+pnpm concepts
+# In another terminal with the same input
+pnpm test:concepts
+```
+
+The server listens on loopback on port 4360 by default. Forward that port
+over SSH or run `CONCEPT_HOST="$(tailscale ip -4)" pnpm concepts` to share
+the rendered pages with permitted Tailnet peers. Set `CONCEPT_PORT` to
+change ports. Keep this review on a trusted network. Stop it with Ctrl+C.
+The server exposes only the review pages. No Worker deploy is involved.
+
+| Route | What to compare |
+| --- | --- |
+| `/compare/` | Three narrow homepages, with links to topic and study comparisons |
+| `/a/` | Editorial Research, an illustrated lead and article hierarchy |
+| `/b/` | Data Journalism, a prominent interval chart and time windows |
+| `/c/` | Public Policy Review, a question brief, caveat and study list |
+
+The top bar keeps the current page when switching designs. The comparison
+panes scroll independently. Use the links above the panes to examine a
+full-width design. Findings open a disclosure with the original question,
+numerical summary, run identifier and evidence limitations.
+
+## Reader exercise
+
+Rotate the starting design across readers. Repeat these tasks in each
+design, on a phone and a larger display. Record the first action, time
+to answer, incorrect interpretations and a short quote explaining any
+difficulty. Ask readers to explain the result before asking which design
+they prefer.
+
+1. Find the following-year study. Does it show that adding beds caused a
+   change? What would the range of estimates allow?
+2. Find the comparison after a prior rise. Explain how the groups and
+   units differ from the first two studies.
+3. Locate the original question, citation and replay status. Quote a
+   finding with its most important qualification.
+
+Record the decision under `homelessness-facts-public-design-q6l.5`.
+Keep browser checks, editorial judgments and observations from real readers
+separate. No concept has been approved for production.
+
+## First design review · 13 December 2026
+
+**Observed in Chromium.** Each treatment has a home page, a shelter topic
+and three findings. At 360 px, A places its illustration below the opening
+answer, B puts the study link before its chart and C puts the short answer
+before its chart. The same study can be followed across all three layouts.
+The evidence disclosure contains the original numerical paragraph and the
+replay limit. No external download or press feature is simulated.
+
+**Editorial assessment.** C is the strongest starting point for the
+finding page because the question, answer, scope and uncertainty stay
+together. B makes the differences between time windows easier to scan on
+desktop. A brings warmth to a topic introduction, though the illustration
+occupies space that could show evidence. Test whether readers can explain
+the interval before giving the chart more prominence.
+
+**Reader observations.** Pending. Record which audience participated,
+the device, the tasks attempted, errors and the reasons for any selection.

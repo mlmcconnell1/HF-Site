@@ -19,6 +19,15 @@ work. Give inconvenient and inconclusive findings equal standing.
 Track open work in Beads. Record changes to these decisions and the reasons
 for them in Git alongside the work they affect.
 
+## Local design and archive trials
+
+- [Compare three designs](docs/topic-map.md#review-the-prototypes) with
+  `pnpm concepts`. Open `http://127.0.0.1:4360/compare/` on the development
+  machine. This requires the matching local shelter study handoff. Trial
+  layouts, illustrative copy and inputs stay outside the production build.
+- [Run the synthetic Zenodo pilot](docs/zenodo-pilot.md) to test version
+  retrieval and filename handling without uploading research material.
+
 ## Requirements
 
 - Node.js `26.13.1` (pinned in `.nvmrc`)
