@@ -1,6 +1,6 @@
 # Target spec: HHP-Lab public findings site
 
-Revision: 2
+Revision: 3
 Status: target specification for implementation
 Depends on: `docs/results-publication-spec.md` (rev 3), the publication package contract
 Repository: `mlmcconnell1/HF-Site`
@@ -9,9 +9,11 @@ Repository: `mlmcconnell1/HF-Site`
 
 ## 0. How to read this document
 
-- **Goal.** A public, content-only website. It presents HHP-Lab findings to
-  policy people, journalists and interested lay readers, with full provenance
-  available for anyone who wants to check the work.
+- **Goal.** Help voting-age readers evaluate public claims about homelessness.
+  Serve journalists and officials with qualified, citable findings and give
+  readers and independent agents a path to verify each claim. See the
+  [editorial and design charter](site-direction.md) for the topic map,
+  visual direction and reader tests. The redesign is planned work.
 - **The site is a renderer.** All result content (verdicts, numbers, figures,
   provenance) arrives as publication packages written by
   `hhplab results publish`. The site never computes, rounds, rewords or
@@ -186,7 +188,7 @@ Any failure stops the build with a message naming the slug and field.
 
 | Route | Content |
 | --- | --- |
-| `/` | Short intro, three to six most recent publications (by latest `history` entry, any verdict), link to all findings, link to "How to read a finding" |
+| `/` | Featured question selected for public relevance, populated topics, three to six recent publications by latest history entry regardless of verdict, full index and reading guide |
 | `/findings/` | Full index with filters (§7) |
 | `/findings/<slug>/` | Finding page (§6) |
 | `/findings/<slug>/data/<file>.csv` and `/figures/<file>.svg` | Static package assets |
@@ -477,8 +479,10 @@ reviewed.
 - Initially use `hf-site.hhp-lab.workers.dev` over HTTPS. When switching
   to a custom domain, update the production origin and keep the default domain disabled or
   redirected to the custom domain, so URLs stay canonical.
-- Full bundles are not hosted on this site. They live on Zenodo or GitHub
-  Releases (PS §14), and pages link to them.
+- Host full bundles separately. Follow the [public evidence plan](public-evidence.md)
+  for the proposed Zenodo pilot, fallback hosts, version citations and
+  anonymous download checks. Preserve PS §14's separation of publishing
+  and hosting.
 
 ## 16. Fixtures
 

@@ -2,6 +2,23 @@
 
 Static research findings site for HHP-Lab. Astro renders the published packages, and Pagefind builds a same-origin search index. The site and its assets are generated in `dist/`.
 
+## How we make decisions
+
+We help the public evaluate claims about homelessness. Start with questions
+people ask, explain what the evidence supports and make it easy to check our
+work. Give inconvenient and inconclusive findings equal standing.
+
+- [Editorial and design charter](docs/site-direction.md) covers our audience,
+  topic map, visual direction, press needs and independent review by people
+  and AI agents. Use it when reviewing changes to content or design.
+- [Public evidence plan](docs/public-evidence.md) covers the proposed Zenodo
+  archive, data rights, release blockers and checks outside the Tailnet.
+- [Site specification](docs/findings-site-spec.md) and [publication contract](docs/results-publication-spec.md)
+  define technical behavior and package semantics.
+
+Track open work in Beads. Record changes to these decisions and the reasons
+for them in Git alongside the work they affect.
+
 ## Requirements
 
 - Node.js `26.13.1` (pinned in `.nvmrc`)
@@ -21,6 +38,12 @@ For SSH access, forward the preview port from your browser machine with
 `ssh -L 4321:127.0.0.1:4321 user@development-host`. Match the remote port to
 the one Astro prints. For uploads, use the Wrangler login of the user running
 the review. Confirm the selected account owns `hhp-lab.workers.dev`.
+
+For direct Tailnet access, stop the review server after checks pass and run
+`pnpm preview --host "$(tailscale ip -4)"` on a connected development machine.
+Open the printed HTTP address from an authorized peer. This serves the same
+`dist/` until you stop the process. Anyone who can reach that address may
+read the preview. Keep sensitive drafts on loopback.
 
 ```sh
 # Only needed when signing in
@@ -46,11 +69,16 @@ remain local. Only the built files are uploaded. A Git push is separate.
 
 ### Production
 
+Before publishing real material on **either** Worker, complete the
+[public evidence checks](docs/public-evidence.md#release-procedure-to-implement-and-verify).
+Use the approved HF-Publish snapshot's `site-findings/` as `FINDINGS_DIR`.
+Local review and Wrangler dry runs do not verify external release readiness.
+
 After the [Phase 2 review](docs/findings-site-spec.md#18-phasing), review
 the production build on `main`. Its URLs use `https://hf-site.hhp-lab.workers.dev`.
 
 ```sh
-FINDINGS_DIR="$HOME/HHP-Output/site-findings" pnpm workers:review production
+FINDINGS_DIR="${RELEASE_DIR:?Set RELEASE_DIR to the approved release directory}/site-findings" pnpm workers:review production
 # Inspect the site, then stop the server with Ctrl+C.
 pnpm workers:dry-run production
 pnpm workers:production
