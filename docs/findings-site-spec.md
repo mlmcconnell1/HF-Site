@@ -56,7 +56,7 @@ Repository: `mlmcconnell1/HF-Site`
 | Markdown safety | `rehype-sanitize` with a strict allowlist (§9) |
 | Package manager | pnpm, lockfile committed |
 | Node | Current LTS, pinned in `.nvmrc` and CI |
-| Hosting | Cloudflare Pages (or Netlify): static only, preview deploy per PR |
+| Hosting | Cloudflare Workers Static Assets with local review and manual deployment |
 | CI | GitHub Actions |
 
 Pin all dependency versions through the lockfile. Use Renovate or Dependabot
@@ -419,7 +419,7 @@ relative-link containment or accept arbitrary `../` destinations.
 
 ## 13. Security and privacy
 
-`public/_headers` (Cloudflare Pages / Netlify syntax) sets, site-wide:
+`public/_headers` (Workers Static Assets syntax) sets, site-wide:
 
 - `Content-Security-Policy: default-src 'self'; img-src 'self' data:;
   style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self';
@@ -461,7 +461,7 @@ analytics, or self-hosted Plausible-style), and named on `/about/`.
    or critical violation fails.
 9. No-JS check: Playwright with JavaScript disabled loads `/findings/` and
    asserts that all fixture entries are present.
-10. The host builds a preview deploy for each PR. Production deploys only from
+10. Each PR runs a preview dry run. Production deploys only from
     main.
 
 **Content PR template:** slug(s), publish command used, bundle run id(s),
@@ -470,11 +470,12 @@ reviewed.
 
 ## 15. Hosting and domain
 
-- Cloudflare Pages (or Netlify) connected to the repo. Build command:
-  `pnpm build`, which verifies packages, builds with Astro, stages assets and runs Pagefind. Output
-  `dist/`.
+- Cloudflare Workers Static Assets. Run `pnpm workers:review` to verify
+  packages, build with Astro, stage assets, run Pagefind and test `dist/`.
+  Publish the reviewed output explicitly as described in the README.
 - No server functions or edge middleware.
-- Custom domain with HTTPS. Keep the host's default domain disabled or
+- Initially use `hf-site.hhp-lab.workers.dev` over HTTPS. When switching
+  to a custom domain, update the production origin and keep the default domain disabled or
   redirected to the custom domain, so URLs stay canonical.
 - Full bundles are not hosted on this site. They live on Zenodo or GitHub
   Releases (PS §14), and pages link to them.

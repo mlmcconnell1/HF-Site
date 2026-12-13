@@ -1,27 +1,18 @@
 # Fixture preview hosting
 
-Phase 1 previews use Cloudflare Pages Direct Upload from the `Fixture preview`
-GitHub Actions workflow. The workflow runs only for pull requests from this
-repository, sets `FINDINGS_SOURCE=fixtures`, and deploys under a
-`preview-pr-*` branch name. It has no production deployment job. Do not
-connect this repository to Pages Git integration: that integration can deploy
-the production branch automatically. Create a Pages project for Direct Upload
-and keep production deployment disabled until Phase 2 review and setup.
+Cloudflare Workers serves the static files. The pull request workflow builds
+fixtures, checks the CSP and runs Wrangler with `--dry-run`. It needs no
+deployment credentials. Keep automatic Git deployment disabled.
 
-To enable previews, configure the `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_API_TOKEN` repository secrets, and the
-`CLOUDFLARE_PAGES_PROJECT` repository variable. The token needs Cloudflare
-Pages Edit permission. Restrict it to the account that owns the preview
-project. Create the Cloudflare Pages project before configuring the preview
-workflow in `mlmcconnell1/HF-Site`.
-
-The output directory is `dist/`; the build uses `pnpm build` and the committed
-pnpm lockfile. The workflow supplies the branch alias as `PUBLIC_SITE_ORIGIN`
-so the preview's feed and sitemap use its own URLs. A local build defaults to
-`http://localhost:4321` for absolute URLs.
+Follow the [local review workflow](../README.md#review-locally-and-deploy-to-cloudflare-workers).
+Use `FINDINGS_SOURCE=fixtures pnpm workers:review` for synthetic findings.
+The review sets `PUBLIC_SITE_ORIGIN` for the feed and sitemap.
+Running `pnpm workers:deploy` replaces the shared public preview at
+`https://hf-site-preview.hhp-lab.workers.dev`. The separate production
+Worker is reserved for reviewed real content after Phase 2 checks.
 
 Every static response gets the CSP and privacy/security headers
-from `public/_headers`. Cloudflare Pages applies all matching rules: headers
+from `public/_headers`. Workers Static Assets applies all matching rules: headers
 are inherited across matches, and duplicate names are joined with commas. Keep
 the CSP in the single `/*` rule. The CSV rule adds `Content-Type` and
 `Content-Disposition: inline`, so CSV responses remain typed as
@@ -54,6 +45,5 @@ configuration are settled. Keep fixtures out of any production deployment.
 To verify a deployed preview, inspect the response headers for an HTML page
 and a fixture CSV. Confirm the CSP and other site-wide values, CSV content type,
 and that browser network inspection shows no third-party requests, cookies or
-tracking. Local configuration can be checked before Cloudflare access exists;
-the actual remote preview and its headers cannot be verified until the correct
-repository, project, and credentials are established.
+tracking. To test the headers before uploading, run `pnpm workers:dry-run`
+and use the generated snapshot's `wrangler.json` with `wrangler dev --local --config`.

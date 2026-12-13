@@ -2,10 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { parseEnv } from 'node:util';
 import { resolveSourceMode } from './source-mode.mjs';
 
-const receipt = '.astro/pages-review.json';
+const receipt = '.astro/workers-review.json';
 
 export function fingerprint(directory) {
   const entries = [];
@@ -19,36 +18,26 @@ export function fingerprint(directory) {
   return createHash('sha256').update(entries.sort().join('\n')).digest('hex');
 }
 
-export function destination(target, config) {
-  const project = config.CLOUDFLARE_PAGES_PROJECT;
-  if (project && !/^[a-z0-9][a-z0-9-]*$/.test(project)) throw new Error('Invalid Pages project name');
-  if (target === 'preview') {
-    const origin = project ? 'https://local-review.' + project + '.pages.dev' : 'http://127.0.0.1:4321';
-    return { project, origin, branch: 'local-review' };
-  }
-  if (target !== 'production') throw new Error('Expected preview or production');
-  const origin = config.PUBLIC_SITE_ORIGIN;
-  if (!project || !origin || !origin.startsWith('https://') || new URL(origin).origin !== origin) {
-    throw new Error('Production requires CLOUDFLARE_PAGES_PROJECT and PUBLIC_SITE_ORIGIN (HTTPS origin without trailing slash)');
-  }
-  return { project, origin, branch: 'main' };
+export function destination(target) {
+  if (!['preview', 'production'].includes(target)) throw new Error('Expected preview or production');
+  const name = target === 'preview' ? 'hf-site-preview' : 'hf-site';
+  return { target, name, origin: 'https://' + name + '.hhp-lab.workers.dev' };
 }
 
 export function checkReview(review, destination, digest, gitBranch) {
-  if (!destination.project || review.project !== destination.project || review.branch !== destination.branch ||
+  if (review.name !== destination.name || review.target !== destination.target ||
       review.origin !== destination.origin || review.digest !== digest) {
-    throw new Error('Missing project or changed build or destination. Run pages:review again.');
+    throw new Error('Changed build or destination. Run workers:review again for the intended target.');
   }
-  if (destination.branch === 'main' && (gitBranch !== 'main' || review.source !== 'content' || !review.count)) {
+  if (destination.target === 'production' && (gitBranch !== 'main' || review.source !== 'content' || !(review.count > 0))) {
     throw new Error('Production requires a nonempty content build on main');
   }
 }
 
-export async function main({ request = fetch, uploadFiles = execFileSync } = {}) {
+export async function main() {
   const [action, target = 'preview', ...extra] = process.argv.slice(2).filter(arg => arg !== '--');
-  if (extra.length || !['review', 'deploy'].includes(action)) throw new Error('Unexpected Pages arguments');
-  const config = { ...(existsSync('.env.pages') ? parseEnv(readFileSync('.env.pages', 'utf8')) : {}), ...process.env };
-  const site = destination(target, config);
+  if (extra.length || !['review', 'deploy', 'dry-run'].includes(action)) throw new Error('Unexpected Workers arguments');
+  const site = destination(target);
   const gitBranch = execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim();
   if (target === 'production' && gitBranch !== 'main') throw new Error('Production requires main');
 
@@ -67,7 +56,7 @@ export async function main({ request = fetch, uploadFiles = execFileSync } = {})
     if (source === 'fixtures') run('test:ci');
     const count = JSON.parse(readFileSync('dist/findings-index.json', 'utf8')).findings.length;
     const review = { ...site, digest, source, count };
-    if (site.project) checkReview(review, site, fingerprint('dist'), gitBranch);
+    checkReview(review, site, fingerprint('dist'), gitBranch);
     const { preview } = await import('astro');
     const server = await preview({ server: { host: '127.0.0.1', port: 4321 } });
     for (const path of ['/', '/findings/', '/findings-index.json']) {
@@ -78,28 +67,35 @@ export async function main({ request = fetch, uploadFiles = execFileSync } = {})
       }
     }
     writeFileSync(receipt, JSON.stringify(review));
-    console.log('Reviewing ' + source + ' (' + count + ' findings). Stop with Ctrl+C when finished.');
+    console.log('Reviewing ' + source + ' (' + count + ' findings) for ' + site.origin + '. Stop with Ctrl+C when finished.');
     return;
   }
 
-  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = config;
-  if (!account || !token || !site.project) throw new Error('Configure Cloudflare credentials and project in .env.pages');
-  if (!existsSync(receipt)) throw new Error('Run pages:review first');
+  if (!existsSync(receipt)) throw new Error('Run workers:review first');
   const review = JSON.parse(readFileSync(receipt, 'utf8'));
   checkReview(review, site, fingerprint('dist'), gitBranch);
-  const url = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(account) + '/pages/projects/' + site.project;
-  const response = await request(url, { headers: { Authorization: 'Bearer ' + token }, redirect: 'error' });
-  if (!response.ok || (await response.json()).result?.production_branch !== 'main') {
-    throw new Error('Could not verify that the Pages production branch is main');
-  }
   // Isolate the upload from any new builds started while Wrangler runs.
-  const upload = mkdtempSync('.astro/pages-upload-');
+  const snapshot = mkdtempSync('.astro/workers-upload-');
+  const upload = join(snapshot, 'assets');
   cpSync('dist', upload, { recursive: true });
   checkReview(review, site, fingerprint(upload), gitBranch);
-  uploadFiles('pnpm', ['dlx', 'wrangler@4.169.1', 'pages', 'deploy', upload,
-    '--project-name', site.project, '--branch', site.branch], {
-    stdio: 'inherit', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token, CI: '1' },
-  });
+  const config = join(snapshot, 'wrangler.json');
+  writeFileSync(config, JSON.stringify({
+    name: site.name,
+    compatibility_date: '2026-11-27',
+    workers_dev: true,
+    preview_urls: false,
+    assets: { directory: './assets', not_found_handling: '404-page' },
+  }));
+  console.log(action + ' ' + site.origin);
+  execFileSync('pnpm', wranglerArgs(config, action), { stdio: 'inherit' });
+}
+
+export function wranglerArgs(config, action) {
+  if (action !== 'deploy' && action !== 'dry-run') throw new Error('Invalid deployment action');
+  const args = ['dlx', '--allow-build=esbuild,workerd', 'wrangler@4.169.1', 'deploy', '--config', config];
+  if (action === 'dry-run') args.push('--dry-run');
+  return args;
 }
 
 if (import.meta.main) await main();
