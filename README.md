@@ -9,6 +9,57 @@ Static research findings site for HHP-Lab. Astro renders the published packages,
 
 Install dependencies with `pnpm install --frozen-lockfile`.
 
+## Review locally and upload to Cloudflare Pages
+
+Run `pnpm exec playwright install chromium` once. Then run `pnpm pages:review`
+to check, build and serve the site on loopback (normally http://127.0.0.1:4321).
+This works without a Cloudflare account. It uses the same source selection as
+`pnpm dev`. To review an external publication, set `FINDINGS_DIR` as below.
+Use `pnpm dev` for live editing and repeat the review after making changes.
+
+For uploads, create a Cloudflare Pages **Direct Upload** project with production
+branch `main`. Keep automatic Git deployments off. Before reviewing, put the
+following settings in the ignored file `.env.pages` or export them in your shell.
+Use a Pages Edit token limited to the project account. Keep it out of Git.
+
+```dotenv
+CLOUDFLARE_PAGES_PROJECT=your-project
+CLOUDFLARE_ACCOUNT_ID=your-account-id
+CLOUDFLARE_API_TOKEN=your-token
+PUBLIC_SITE_ORIGIN=https://your-project.pages.dev
+```
+
+1. Run `pnpm pages:review` and inspect the local site. Check the findings,
+   search and downloads. Stop the server with Ctrl+C.
+2. Run `pnpm pages:deploy` to upload that build to
+   `https://local-review.your-project.pages.dev`. Preview URLs can be public.
+   Only use material cleared for sharing. Check the deployed headers using
+   the [hosting guide](docs/fixture-preview-hosting.md), since Astro preview
+   does not apply Cloudflare's `_headers` rules.
+
+The review runs type, package, source, link, CSP and localhost response checks.
+Fixture builds also run the Playwright browser and accessibility suite.
+Deployment verifies the Pages production branch and compares the project,
+origin, target and SHA-256 fingerprint with the review in `.astro/`. It uploads
+a verified copy under `.astro/pages-upload-*` without rebuilding. These copies
+remain local. Only the built files are uploaded. A Git push is separate.
+
+### Production
+
+After the [Phase 2 review](docs/findings-site-spec.md#18-phasing), set
+`PUBLIC_SITE_ORIGIN` to the final HTTPS origin without a trailing slash.
+On `main`, review the production build separately because its URLs differ.
+
+```sh
+FINDINGS_DIR="$HOME/HHP-Output/site-findings" pnpm pages:review production
+# Inspect the site, then stop the server with Ctrl+C.
+pnpm pages:production
+```
+
+Production requires nonempty real content. A preview cannot be promoted by
+accident. Both targets retain the current noindex policy. Review indexing
+separately before launch. The existing pull request workflow remains independent.
+
 ## Local publication handoff
 
 Use `~/HHP-Output/site-findings` as the destination for HHP-Lab's publication packages. Each slug directory holds its `index.md`, `provenance.json`, and any public figures and CSVs. HHP-Lab writes `findings-index.json` alongside the slug directories.

@@ -12,11 +12,14 @@
     "check": "node scripts/astro.mjs check",
     "build": "node scripts/build.mjs",
     "preview": "node node_modules/astro/bin/astro.mjs preview",
+    "pages:review": "node scripts/pages.mjs review",
+    "pages:deploy": "node scripts/pages.mjs deploy preview",
+    "pages:production": "node scripts/pages.mjs deploy production",
     "check:content-pr": "node scripts/check-content-pr.mjs",
     "check:links": "python3 scripts/check-internal-links.py dist",
     "check:source-build": "node scripts/check-source-build.mjs",
     "test:ci": "playwright test --config tests/playwright.config.mjs",
-    "test:negative": "node --test tests/package-negative.test.mjs tests/schema-negative.test.mjs tests/content-pr-guard.test.mjs tests/internal-link-negative.test.mjs tests/local-handoff.test.mjs"
+    "test:negative": "node --test tests/package-negative.test.mjs tests/schema-negative.test.mjs tests/content-pr-guard.test.mjs tests/internal-link-negative.test.mjs tests/local-handoff.test.mjs tests/pages.test.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
