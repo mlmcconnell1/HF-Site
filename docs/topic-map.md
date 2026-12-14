@@ -92,12 +92,27 @@ The server exposes only the review pages. No Worker deploy is involved.
 | `/a/` | Editorial Research, an illustrated lead and article hierarchy |
 | `/b/` | Data Journalism, a prominent interval chart and time windows |
 | `/c/` | Public Policy Review, a question brief, caveat and study list |
-| `/d/` | Your questions, with a timeline and links for press, agents and researchers |
+| `/d/` | Illustrated front page with updates, plus a timeline on topic and finding pages |
 
 The top bar keeps the current page when switching designs. The comparison
 panes scroll independently. Use the links above the panes to examine a
 full-width design. Findings open a disclosure with the original question,
 numerical summary, run identifier and evidence limitations.
+
+### Front page trial
+
+D uses three illustrated questions and a **What’s new** column. The grid
+becomes two columns on tablets and one on phones. The illustrations show
+the subject of each question without suggesting a result. The three
+December studies share a single dated update. The email disclosure is
+a sample only. The trial collects no addresses and sends no messages.
+
+For a low-maintenance launch, consider a hosted signup page and one short
+announcement per release, with a question, qualified answer and link.
+The production Atom feed at `/feed.xml` includes every publication event.
+Before automating email, distinguish new releases from routine edits,
+group related findings and test how corrections and withdrawals reach
+readers. Keep previews and fixtures out of any mailing workflow.
 
 ## Reader exercise
 

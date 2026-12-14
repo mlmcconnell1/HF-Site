@@ -44,6 +44,23 @@ test('local concept review only serves the five matched views in each design', a
     if (path.startsWith('/compare/') && path !== '/compare/') continue;
     await page.goto(origin + path);
     assert.equal(await page.locator('h1').count(), 1, path);
+    if (path === '/d/') {
+      const grid = page.locator('.front-grid');
+      assert.equal(await grid.locator('article svg').count(), stories.length);
+      for (const [i,s] of stories.entries()) {
+        const card = grid.locator('article a').nth(i);
+        assert.equal(await card.getAttribute('href'), '/d/' + s.id + '/');
+        assert.equal(await card.locator('h2').innerText(), s.title);
+      }
+      assert.equal(await page.locator('input,form').count(),0);
+      await grid.locator('summary').click();
+      assert.match(await grid.locator('aside').innerText(), /Sample email/);
+      for (const [width,columns] of [[1366,4],[768,2],[360,1]]) {
+        await page.setViewportSize({width,height:850});
+        assert.equal(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),columns);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+      }
+    }
     if (path.startsWith('/d/')) {
       const selected = stories.filter(s => path.endsWith('/' + s.id + '/'));
       const expected = selected.length ? selected : stories;

@@ -1,4 +1,5 @@
 import { css as base } from './policy.mjs';
+import { frontPage, frontCss } from './front-page.mjs';
 
 const answers = {
   'shelter-beds-same-year': 'In the year shelters added beds, the number of people counted without shelter showed no clear pattern. A small drop and a small rise both fit the data.',
@@ -9,12 +10,9 @@ const answers = {
 export function render({page, stories, story: s, url, chart, evidence}) {
   const finding = page === 'finding';
   const home = page === 'home';
-  const path = url('finding',s.id);
   const selected = finding ? [s] : stories;
-  const title = home ? 'If our town adds shelter beds, will fewer people sleep outside?' :
-    finding ? s.title : 'How long after shelters add beds should we look for a change?';
-  const answer = home ? 'We can’t predict that for your town. Where shelters added beds, the counts showed no clear drop or rise that year or the next. Those counts can’t tell us who found a place to stay.' :
-    finding ? answers[s.id] : 'Start with the year the beds were added, then check the next year. If more people were already sleeping outside, ask a different question. How did places that added beds compare with places that didn’t change much?';
+  const title = finding ? s.title : 'How long after shelters add beds should we look for a change?';
+  const answer = finding ? answers[s.id] : 'Start with the year the beds were added, then check the next year. If more people were already sleeping outside, ask a different question. How did places that added beds compare with places that didn’t change much?';
   const timeline = `<section class="brief-wrap windows" id="timing">
     <h2>Does the timing matter?</h2>
     <div class="timing">${stories.map((item,i) => `<a href="${url('finding',item.id)}" ${finding && s===item?'aria-current="page"':''}>
@@ -53,21 +51,20 @@ ${answers[item.id]} ${item.caveat}</blockquote>`],
       <span>Homelessness<br>in your community</span>
       <nav aria-label="Explore"><a href="${url('topic')}">Shelter questions</a><a href="#timing">Compare years ↓</a></nav>
     </div></header>
-    <main id="main"><section class="brief-focus"><div class="brief-wrap ${home||finding?'brief-grid':'brief-topic'}">
+    <main id="main">${home ? frontPage(stories,url) : `<section class="brief-focus"><div class="brief-wrap ${finding?'brief-grid':'brief-topic'}">
       <div><div class="brief-label">${finding?s.label:'Shelter &amp; homelessness'}</div>
         <h1>${title}</h1><p class="brief-answer">${answer}</p>
         ${finding?`<p class="limit">${s.caveat}</p>`:''}
-        ${home?`<a class="brief-link" href="${path}">See what happened that year →</a>`:''}
       </div>
-      ${home||finding?`<div class="brief-figure"><div class="brief-label">${s.label} · No clear direction</div>
+      ${finding?`<div class="brief-figure"><div class="brief-label">${s.label} · No clear direction</div>
         ${chart(s)}<div class="explain">The line crosses zero. That means the numbers are consistent with ${s.response?'either group seeing a larger drop':'both a drop and a rise'}.</div></div>`:''}
-    </div></section>
+    </div></section>`}
     <div class="brief-wrap brief-callout"><b>What to ask locally</b><span>${s.response?'Was the number of people sleeping outside already rising before the shelter expanded?':'How many people who used a shelter here moved into lasting housing? A count on one night each year can’t tell us that.'}</span></div>
-    ${timeline}${audiences}
+    ${home?'':timeline}${audiences}
     </main></div>`};
 }
 
-const css = base + `
+const css = base + frontCss + `
 .public,.public .brief-focus{background:#f6f7f8;color:#162e49}
 .public .brief-head{background:#102f4b;color:white;border-bottom:5px solid #f0c45b}
 .public .brief-logo svg path:first-child{fill:#f0c45b}
@@ -77,8 +74,6 @@ const css = base + `
 .public .brief-answer{color:#334962}
 .public .brief-head nav a:hover{box-shadow:0 3px #f0c45b}
 .public .limit{margin-top:14px;font:16px/1.5 Arial;color:#42566c}
-.public a.brief-link{background:#f0c45b;color:#102f4b}
-.public a.brief-link:hover{background:#ffda82}
 .public .brief-figure{--plot-bg:white;--plot-accent:#14746b;background:white;box-shadow:0 4px 16px #182e451a}
 .public .brief-figure>.brief-label{background:#214764;color:white}
 .public .interval-label{font:14px Arial;letter-spacing:0;text-transform:none}
