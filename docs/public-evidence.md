@@ -76,7 +76,9 @@ Wrangler dry run says nothing about redistribution rights or scientific replay.
    approved file's name, role, byte length, SHA-256 and relevant findings.
    Keep the downloaded archive hash distinct from the internal manifest
    hash. Record run IDs, recipe IDs and expected replay results.
-4. **Review and promote.** Run HF-Publish planning against the findings
+4. **Review and promote.** Review accepted studies together with existing
+   publications in the [publication preview](../README.md#two-local-previews-and-one-public-site).
+   Run HF-Publish planning against the complete findings
    and evidence trees. Resolve blockers, inspect the exact plan and obtain
    human approval tied to its digest. Promote the approved snapshot using
    HF-Publish. A changed input requires a new plan and review. Promotion
@@ -93,7 +95,9 @@ Wrangler dry run says nothing about redistribution rights or scientific replay.
    references, broken links and missing permissions. Review crawler and
    indexing choices for production. Keep preview protections. Confirm
    the finding's canonical URL and versioned evidence agree before and
-   after deployment.
+   after deployment. Obtain separate authorization for the reviewed
+   production build. After successful live checks, send its deployment
+   receipt to HF-Publish for the verified release history.
 
 ## Release checks and responsibilities
 

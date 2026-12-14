@@ -21,6 +21,31 @@ including what the evidence can tell us about size even when direction is unclea
 Track open work in Beads. Record changes to these decisions and the reasons
 for them in Git alongside the work they affect.
 
+## Two local previews and one public site
+
+HF-Site owns one renderer and the production upload. The content lifecycle
+is defined in `~/Source/HF-Publish/RELEASE-WORKFLOW.md`.
+
+| Local role | Default address | Input and purpose |
+| --- | --- | --- |
+| Research | `http://127.0.0.1:4321/` | HF-Analysis supplies selected candidates and alternatives for study review. Show a persistent draft label. |
+| Publication | `http://127.0.0.1:4322/` | HF-Publish supplies the complete proposed site for editorial review, then the frozen snapshot for production review. |
+
+The publication preview includes previous findings, replacements, search
+and evidence links. Send study edits to HF-Analysis, final wording to
+HF-Publish staging and layout changes here. Review the frozen production
+build before authorizing the exact upload. A successful deployment and
+live checks supply the receipt for HF-Publish to update `current.json`.
+
+**Implementation status.** The commands below currently review one input
+at a time in the default workspace. The port alone identifies no approval
+or content source. For now, use separate build directories or finish one
+review before starting another. The Cloudflare preview Worker is an
+external deployment. Keep private research on loopback.
+
+See [preview isolation and production review](docs/findings-site-spec.md#preview-isolation-and-production-review)
+for the implementation requirements and tracking issues.
+
 ## Local design and archive trials
 
 - [Compare the original designs and the voter-focused revision](docs/topic-map.md#review-the-prototypes) with
@@ -101,7 +126,12 @@ separately before launch. Pull requests run checks without publishing.
 
 ## Local publication handoff
 
-Use `~/HHP-Output/site-findings` as the destination for HHP-Lab's publication packages. Each slug directory holds its `index.md`, `provenance.json`, and any public figures and CSVs. HHP-Lab writes `findings-index.json` alongside the slug directories.
+For a single local candidate, the example below uses `~/HHP-Output/site-findings`.
+Use a fresh destination for each version. Each slug directory holds its
+`index.md`, `provenance.json`, and any public figures and CSVs. HHP-Lab
+writes `findings-index.json` alongside the slug directories. For publication
+review select HF-Publish's complete collection instead. The sibling evidence
+archive requires separate hosting at the reviewed URLs.
 
 Run your usual `hhplab results publish` command from HHP-Lab with `--dest "$HOME/HHP-Output/site-findings"`. After publishing or updating the packages, regenerate the index from that same destination.
 

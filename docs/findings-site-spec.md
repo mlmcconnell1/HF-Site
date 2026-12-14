@@ -113,6 +113,37 @@ structure and provisional fixture conventions are maintained in
 document's earlier summaries differ, PS and that concrete package contract
 govern.
 
+### Preview isolation and production review
+
+The [two local previews](../README.md#two-local-previews-and-one-public-site)
+share routes, package validation, components and search behavior. These
+requirements extend the current single-collection build.
+
+- Research uses HF-Analysis's selected candidate collection on loopback
+  4321. Show a draft indicator on every page. Keep incomplete material
+  clearly identified and private. Refresh from a validated generation.
+- Publication uses the full HF-Publish staged collection on loopback 4322.
+  Switch this role to the frozen release for production review. Keep review
+  controls outside the production artifact. Confirm membership and evidence
+  against the complete manifest. Never merge arbitrary draft directories
+  during the site build.
+- Give each role isolated input snapshots, build output, caches, indexes,
+  evidence mappings and review metadata. Reject missing or inconsistent
+  sources and occupied ports explicitly. Never fall back to fixtures in
+  either role. A failed refresh must preserve the last successful view and
+  report its version and the failure.
+- Only a complete frozen release can enter real production review.
+  Bind its identity, manifest digest, site revision, target, origin and
+  artifact fingerprint to the review. Recheck public evidence and require
+  deployment authorization. Upload exactly those bytes. Preserve the
+  reviewed artifact for rollback. Report successful live checks and the
+  Worker version to HF-Publish. Never advance the deployment record on
+  failure. Treat a public preview Worker as an external upload.
+
+Track isolated serving in `homelessness-facts-previews-zmo`, production
+verification in `homelessness-facts-deployment-kv4` and the synthetic
+cross-repository rehearsal in `homelessness-facts-rehearsal-luw`.
+
 ### 4.1 Collection
 
 One collection, `findings`, loaded with
