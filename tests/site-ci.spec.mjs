@@ -8,6 +8,18 @@ const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const fixtureIndex = JSON.parse(await readFile(resolve(projectRoot, 'fixtures/findings/findings-index.json'), 'utf8'));
 const fixtures = fixtureIndex.findings;
 
+test('glossary terms have shareable links without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled:false, viewport:{ width:360, height:800 } });
+  await page.goto('/how-to-read/');
+  await page.getByRole('link', { name:'homelessness glossary' }).click();
+  for (const name of ['CoC','Sheltered','Unsheltered','PSH']) {
+    await page.getByRole('link', {name, exact:true}).click();
+    await expect(page.locator('section:target')).toHaveAttribute('id',name.toLowerCase());
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.close();
+});
+
 test('JavaScript-disabled full list and static verdict/status routes include the expected findings', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -103,7 +115,7 @@ test('search excludes home, index, and static browse routes', async ({ page }) =
 
 test('axe reports no serious or critical violations on public pages and every fixture type', async ({ page }) => {
   test.setTimeout(60_000);
-  const routes = ['/', '/findings/', '/how-to-read/', ...fixtures.map((finding) => `/findings/${finding.slug}/`)];
+  const routes = ['/', '/findings/', '/how-to-read/', '/glossary/', ...fixtures.map((finding) => `/findings/${finding.slug}/`)];
   for (const route of routes) {
     await page.goto(route);
     const results = await new AxeBuilder({ page }).analyze();

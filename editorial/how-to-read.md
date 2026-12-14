@@ -2,6 +2,10 @@
 
 Each finding asks a research question and gives a verdict about the evidence. Publication status records whether the finding is active, superseded by a newer publication, or retracted.
 
+The [homelessness glossary](/glossary/) explains terms such as CoC and PSH and why someone staying in a shelter still counts as experiencing homelessness.
+
+Some questions ask whether a previously published claim holds up. Look for the original source and which checks the reviewers performed. Reading the methods, rerunning the original analysis and testing a different explanation answer different questions. Missing data can leave a claim unverified without showing it was wrong.
+
 ## Read the verdict
 
 Use the verdict label and its explanation to read the result. The illustrations show how the labels appear on the site.

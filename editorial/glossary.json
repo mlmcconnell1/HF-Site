@@ -1,0 +1,48 @@
+{
+  "title": "Homelessness glossary",
+  "intro": "These terms describe how the U.S. Department of Housing and Urban Development (HUD) reports homelessness. A particular study or local program may use a different definition.",
+  "source": "https://www.huduser.gov/portal/sites/default/files/pdf/2024-AHAR-Part-1.pdf#page=8",
+  "citation": "HUD’s 2024 Annual Homelessness Assessment Report, Part 1, pages viii–x (PDF)",
+  "terms": [
+    {
+      "id": "coc", "label": "CoC", "name": "Continuum of Care",
+      "text": "A local group that coordinates homelessness services. In a data table, CoC can also mean the area the group serves. One area might cover a city, several counties or even a state."
+    },
+    {
+      "id": "es", "label": "ES", "name": "Emergency shelter",
+      "text": "A place that offers people experiencing homelessness a temporary place to stay, such as an overnight shelter."
+    },
+    {
+      "id": "hic", "label": "HIC", "name": "Housing Inventory Count",
+      "text": "An annual inventory of beds in shelter and housing programs in a Continuum of Care. A bed count measures capacity. It cannot tell you how many people used those beds over the year."
+    },
+    {
+      "id": "hmis", "label": "HMIS", "name": "Homeless Management Information System",
+      "text": "A local system where participating providers record information about people they serve and the help people receive. Someone who never uses those services may be missing from the records."
+    },
+    {
+      "id": "pit", "label": "PIT", "name": "Point-in-Time count",
+      "text": "An estimate of how many people experienced sheltered or unsheltered homelessness on one night in January. Someone who lost housing in March and found a home in June would be missed by that January snapshot."
+    },
+    {
+      "id": "psh", "label": "PSH", "name": "Permanent supportive housing",
+      "text": "Long-term housing assistance paired with services that help people stay housed. A person living in permanent supportive housing counts as housed, even if they previously stayed in a shelter."
+    },
+    {
+      "id": "rrh", "label": "RRH", "name": "Rapid re-housing",
+      "text": "Short-term help to move into permanent housing, such as help paying rent. The assistance can end while the household stays in the home."
+    },
+    {
+      "id": "sheltered", "label": "Sheltered", "name": "Sheltered homelessness",
+      "text": "Staying in an emergency shelter, transitional housing program or designated safe haven on the night of the count. People in these programs still count as experiencing homelessness."
+    },
+    {
+      "id": "th", "label": "TH", "name": "Transitional housing",
+      "text": "A temporary place to live, with support services, for up to two years while a household works toward permanent housing."
+    },
+    {
+      "id": "unsheltered", "label": "Unsheltered", "name": "Unsheltered homelessness",
+      "text": "Spending the night somewhere people would not normally live or sleep, such as a car, a park or an abandoned building. The phrase “sleeping outside” can miss people sleeping in vehicles."
+    }
+  ]
+}

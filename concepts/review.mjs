@@ -5,7 +5,7 @@ import { studies, chart, evidence } from './studies.mjs';
 import { render as editorial } from './editorial.mjs';
 import { render as journalism } from './journalism.mjs';
 import { render as policy } from './policy.mjs';
-import { render as questions } from './questions.mjs';
+import { render as questions, glossaryPage } from './questions.mjs';
 
 const concepts = [
   ['a', 'Editorial Research', editorial],
@@ -28,6 +28,8 @@ function layout(title, bar, html, css = '') {
 
 export function pages(stories) {
   const output = new Map();
+  const glossary = glossaryPage();
+  output.set('/d/glossary/', layout('Glossary', '<span>Design trial</span><a href="/d/">D · Home</a><a href="/compare/" target="_top">Compare</a>', glossary.html, glossary.css));
   for (const [page, story] of [['home', stories[0]], ['topic', stories[0]], ...stories.map(s => ['finding',s])]) {
     const compare = route('compare', page, story.id);
     const current = page === 'home' ? 'Home' : page === 'topic' ? 'Shelter' : story.label;

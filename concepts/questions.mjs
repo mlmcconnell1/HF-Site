@@ -1,11 +1,33 @@
 import { css as base } from './policy.mjs';
 import { frontPage, frontCss } from './front-page.mjs';
+import glossary from '../editorial/glossary.json' with {type:'json'};
 
 const answers = {
   'shelter-beds-same-year': 'In the year shelters added beds, the number of people counted without shelter showed no clear pattern. A small drop and a small rise both fit the data.',
   'shelter-beds-one-year-lag': 'Even a year after shelters added beds, the counts left room for a small drop or a small rise in the number of people without shelter. We can’t tell whether adding beds caused a change.',
   'shelter-capacity-after-prior-unsheltered-rise': 'After the number of people counted without shelter rose, we couldn’t tell whether the next count changed more in places that added beds than in places where bed numbers stayed roughly the same. The comparison can’t establish cause and effect.',
 };
+
+function masthead(inGlossary = false) {
+  return `<header class="brief-head"><div class="brief-wrap">
+      <a class="brief-logo" href="/d/"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><path fill="#215aa0" d="M1 15 18 1l17 14v20H1z"/><path fill="white" d="M9 16h5v5h8v-5h5v14h-5v-5h-8v5H9z"/></svg>HHP-Lab</a>
+      <span>Homelessness<br>in your community</span>
+      <nav aria-label="Explore"><a href="/d/shelter/">Shelter questions</a><a href="${inGlossary?'/d/shelter/':''}#timing">Compare years ↓</a><a href="/d/glossary/" ${inGlossary?'aria-current="page"':''}>Glossary</a></nav>
+    </div></header>`;
+}
+
+export function glossaryPage() {
+  return {css, html:`<div class="brief public">${masthead(true)}
+    <main id="main" class="brief-wrap glossary">
+      <div class="brief-label">Reader guide</div>
+      <h1>${glossary.title}</h1><p>${glossary.intro}</p>
+      <nav id="terms" aria-label="Jump to a term">${glossary.terms.map(t=>`<a href="#${t.id}">${t.label}</a>`).join('')}</nav>
+      ${glossary.terms.map(t=>`<section id="${t.id}" tabindex="-1">
+        <h2>${t.name}${t.label===t.label.toUpperCase()?' ('+t.label+')':''}</h2>
+        <p>${t.text}</p><a href="#terms">All terms ↑</a></section>`).join('')}
+      <p>Definitions adapted from <a href="${glossary.source}" rel="noreferrer">${glossary.citation}</a>.</p>
+    </main></div>`};
+}
 
 export function render({page, stories, story: s, url, chart, evidence}) {
   const finding = page === 'finding';
@@ -46,15 +68,12 @@ ${answers[item.id]} ${item.caveat}</blockquote>`],
       <a href="#resources">Back to resources ↑</a>
     </section>`).join('')}`;
   return {css, html:`<div class="brief public">
-    <header class="brief-head"><div class="brief-wrap">
-      <a class="brief-logo" href="${url('home')}"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><path fill="#215aa0" d="M1 15 18 1l17 14v20H1z"/><path fill="white" d="M9 16h5v5h8v-5h5v14h-5v-5h-8v5H9z"/></svg>HHP-Lab</a>
-      <span>Homelessness<br>in your community</span>
-      <nav aria-label="Explore"><a href="${url('topic')}">Shelter questions</a><a href="#timing">Compare years ↓</a></nav>
-    </div></header>
+    ${masthead()}
     <main id="main">${home ? frontPage(stories,url) : `<section class="brief-focus"><div class="brief-wrap ${finding?'brief-grid':'brief-topic'}">
       <div><div class="brief-label">${finding?s.label:'Shelter &amp; homelessness'}</div>
         <h1>${title}</h1><p class="brief-answer">${answer}</p>
-        ${finding?`<p class="limit">${s.caveat}</p>`:''}
+        ${finding?`<p class="limit">${s.caveat}</p>
+          <p class="limit">What does <a href="/d/glossary/#unsheltered">unsheltered</a> mean in a <a href="/d/glossary/#pit">one-night count</a>?</p>`:''}
       </div>
       ${finding?`<div class="brief-figure"><div class="brief-label">${s.label} · No clear direction</div>
         ${chart(s)}<div class="explain">The line crosses zero. That means the numbers are consistent with ${s.response?'either group seeing a larger drop':'both a drop and a rise'}.</div></div>`:''}
@@ -73,6 +92,14 @@ const css = base + frontCss + `
 .public .brief-label{color:#195291}
 .public .brief-answer{color:#334962}
 .public .brief-head nav a:hover{box-shadow:0 3px #f0c45b}
+.public .brief-head nav{flex-wrap:wrap;gap:4px 18px}
+.public .glossary{max-width:790px;padding-top:40px;overflow-wrap:anywhere}
+.glossary nav{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}
+.glossary nav a{background:#dcefea;padding:12px;font-weight:bold}
+.glossary section{padding:24px 16px;border-top:1px solid #afbfcb;scroll-margin-top:12px}
+.glossary section:target{background:#fff3d9}
+.public .glossary h2{font-size:29px}
+.public .glossary p{font:18px/1.55 Arial;margin:12px 0}
 .public .limit{margin-top:14px;font:16px/1.5 Arial;color:#42566c}
 .public .brief-figure{--plot-bg:white;--plot-accent:#14746b;background:white;box-shadow:0 4px 16px #182e451a}
 .public .brief-figure>.brief-label{background:#214764;color:white}

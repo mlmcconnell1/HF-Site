@@ -12,7 +12,7 @@ body:
     id: question
     attributes:
       label: Research question
-      description: State the question as clearly and specifically as you can.
+      description: State the question clearly. For a review or audit, identify the published claim and what you want checked.
       placeholder: What would you like the evidence to help clarify?
     validations:
       required: true
@@ -43,7 +43,7 @@ body:
     id: public_sources
     attributes:
       label: Relevant public sources (optional)
-      description: Add links to public sources or useful definitions. Do not share private or identifying information.
+      description: For a review, link to the original publication and specify the page, table or chart. Do not share private or identifying information.
     validations:
       required: false
   - type: input

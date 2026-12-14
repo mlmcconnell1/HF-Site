@@ -47,12 +47,36 @@ evidence that the lab has answered it.
 | Geography and migration | Why do counts differ between communities, and how is movement measured? |
 | Policy and interventions | What outcomes have studies of Housing First measured? |
 | Understanding the numbers | Who gets counted, and who might be missed? |
+| Research reviews and audits | Does a published study support the claim people are making about it? |
 
 Give each finding a primary topic and cross-link relevant questions. Keep
 one permanent finding URL. For example, the shelter studies ask about changes
 **in the same year**, **in the following year** and **after a prior rise**.
 Make those distinctions visible before a reader clicks. Explain shared data
 and timing before treating related estimates as independent evidence.
+
+### Research reviews and audits
+
+A finding can examine a previously published claim from HHP-Lab or
+another publisher. Link the review to the subject it covers so someone
+reading about shelters can find a review of a shelter study. Give the
+review its own question, date, evidence and bottom line.
+
+Identify the original publication, version, claim and exact page, table
+or figure. Separate what the authors reported from how others described
+it. Say which checks were possible. Reviewing the reasoning, reproducing
+a calculation and testing alternative assumptions are different tasks.
+Show what held up, what differed, whether the difference matters and
+what remains unknown. Missing inputs alone do not disprove a claim.
+Disclose prior involvement and link corrections or author responses.
+Use the same criteria for studies regardless of their conclusions.
+
+### Glossary
+
+Explain unfamiliar language at first use and link to a stable term such
+as `/glossary/#coc`. Keep the plain-language definitions and dated source
+in `editorial/glossary.json`. Preserve existing term IDs. When a study
+uses a different definition, explain the difference on the finding page.
 
 ## What readers should see
 

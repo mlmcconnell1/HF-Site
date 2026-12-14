@@ -7,19 +7,20 @@ import AxeBuilder from '@axe-core/playwright';
 import { pages, serve } from '../concepts/review.mjs';
 import { studies } from '../concepts/studies.mjs';
 
-test('local concept review only serves the five matched views in each design', async t => {
+test('local concept review serves matched views and the reader glossary', async t => {
   const stories = await studies(process.env.FINDINGS_DIR || resolve('.astro/design-input'));
   const output = pages(stories);
-  assert.equal(output.size, 25);
+  assert.equal(output.size, 26);
   for (const [path, html] of output) {
     assert.doesNotMatch(html, /undefined|NaN|<script\b|https?:\/\/100\.|\.tar\.gz/);
     for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (path === '/d/glossary/' && link.startsWith('https://www.huduser.gov/')) continue;
       const [target, anchor] = link.split('#');
       const dest = output.get(target || path);
       assert.ok(dest, path + ' → ' + link);
       if (anchor) assert.ok(dest.includes('id="' + anchor + '"'), link);
     }
-    if (path.startsWith('/compare/')) continue;
+    if (path.startsWith('/compare/') || path === '/d/glossary/') continue;
     for (const key of ['a','b','c','d']) {
       assert.ok(html.includes('href="/' + key + path.substring(2) + '"'), 'missing equivalent view ' + path);
     }
@@ -61,7 +62,12 @@ test('local concept review only serves the five matched views in each design', a
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       }
     }
-    if (path.startsWith('/d/')) {
+    if (path === '/d/glossary/') {
+      for (const id of ['coc','psh','sheltered','unsheltered']) {
+        await page.locator(`#terms a[href="#${id}"]`).click();
+        assert.equal(await page.locator('section:target').getAttribute('id'),id);
+      }
+    } else if (path.startsWith('/d/')) {
       const selected = stories.filter(s => path.endsWith('/' + s.id + '/'));
       const expected = selected.length ? selected : stories;
       assert.equal(await page.locator('button, header a[href="#quote"]').count(), 0);

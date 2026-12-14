@@ -194,6 +194,7 @@ Any failure stops the build with a message naming the slug and field.
 | `/findings/<slug>/data/<file>.csv` and `/figures/<file>.svg` | Static package assets |
 | `/findings/<slug>/provenance.json` | Static provenance sidecar |
 | `/how-to-read/` | Editorial: verdicts, equivalence margins, pre-specification, robustness, reproducibility (§17) |
+| `/glossary/` | Searchable plain-language definitions, stable term anchors and dated source references |
 | `/sources/` | Data sources and public evidence from active/superseded packages' provenance (§17) |
 | `/changes/` | Site-wide changelog generated from every entry's `history`, newest first, including verdict changes, supersessions and retractions |
 | `/about/` | Editorial: who, why, independence, contact |

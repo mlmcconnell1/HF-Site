@@ -1,6 +1,6 @@
 # From public questions to shelter findings
 
-Use the [charter](site-direction.md) for the seven questions and editorial
+Use the [charter](site-direction.md) for the topic list and editorial
 tests. This map is a local design trial. It does not reclassify the publisher's
 tags or indicate that anything has been released.
 
@@ -13,10 +13,16 @@ tags or indicate that anything has been released.
 | Public spending and effectiveness | Await a study | Bed counts do not measure costs |
 | Mental health and substance use | Await a study | No inference about individual circumstances |
 | Policy and interventions | Await a policy evaluation | Association alone cannot establish program impact |
+| Research reviews and audits | Await a published review | Cross-link the original publication and the substantive topic |
 
 Only the first row has primary studies here. Expose the two explanations in
 context. Avoid empty navigation entries. As coverage grows, show additional
 populated topics, with secondary links to one canonical record per slug.
+
+A review could ask whether a report’s headline about fewer people sleeping
+outside follows from its count data. Follow the [review criteria](site-direction.md#research-reviews-and-audits).
+Do not label the three existing shelter studies as audits. Readers can
+suggest published claims through the research question request process.
 
 | Reader's question | Finding slug | Comparison to keep visible |
 | --- | --- | --- |
@@ -93,6 +99,7 @@ The server exposes only the review pages. No Worker deploy is involved.
 | `/b/` | Data Journalism, a prominent interval chart and time windows |
 | `/c/` | Public Policy Review, a question brief, caveat and study list |
 | `/d/` | Illustrated front page with updates, plus a timeline on topic and finding pages |
+| `/d/glossary/` | Reader definitions shared with the Astro glossary at `/glossary/` |
 
 The top bar keeps the current page when switching designs. The comparison
 panes scroll independently. Use the links above the panes to examine a

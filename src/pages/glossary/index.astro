@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import glossary from '../../../editorial/glossary.json';
+---
+
+<Base title={glossary.title + ' | HHP-Lab Findings'} description={glossary.intro}>
+  <article class="finding-article" data-pagefind-body>
+    <h1>{glossary.title}</h1>
+    <p>{glossary.intro}</p>
+    <nav id="terms" aria-label="Jump to a term">
+      {glossary.terms.map(term => <a href={'#' + term.id}>{term.label}</a>)}
+    </nav>
+    {glossary.terms.map(term => (
+      <section id={term.id} tabindex="-1">
+        <h2>{term.name}{term.label === term.label.toUpperCase() && ' (' + term.label + ')'}</h2>
+        <p>{term.text}</p>
+        <a href="#terms">All terms ↑</a>
+      </section>
+    ))}
+    <p>Definitions adapted from <a href={glossary.source}>{glossary.citation}</a>.</p>
+  </article>
+</Base>
+
+<style>
+  article { overflow-wrap:anywhere; }
+  nav { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.5rem 0; }
+  nav a { background:var(--green-pale); padding:.45rem .75rem; }
+  section { border-top:1px solid var(--rule); padding:1.25rem 0; scroll-margin-top:1rem; }
+  section:target { border-top:4px solid var(--green); }
+  section h2 { margin:0; font:600 1.55rem/1.2 var(--serif); }
+  section a { font-size:.9rem; }
+</style>
