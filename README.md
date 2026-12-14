@@ -21,7 +21,7 @@ for them in Git alongside the work they affect.
 
 ## Local design and archive trials
 
-- [Compare three designs](docs/topic-map.md#review-the-prototypes) with
+- [Compare the original designs and the voter-focused revision](docs/topic-map.md#review-the-prototypes) with
   `pnpm concepts`. Open `http://127.0.0.1:4360/compare/` on the development
   machine. This requires the matching local shelter study handoff. Trial
   layouts, illustrative copy and inputs stay outside the production build.

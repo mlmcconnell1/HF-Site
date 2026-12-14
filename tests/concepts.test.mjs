@@ -6,19 +6,22 @@ import { chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { pages, serve } from '../concepts/review.mjs';
 import { studies } from '../concepts/studies.mjs';
+import { copyScript } from '../concepts/questions.mjs';
 
 test('local concept review only serves the five matched views in each design', async t => {
   const stories = await studies(process.env.FINDINGS_DIR || resolve('.astro/design-input'));
   const output = pages(stories);
-  assert.equal(output.size, 20);
+  assert.equal(output.size, 25);
   for (const [path, html] of output) {
-    assert.doesNotMatch(html, /undefined|NaN|<script\b|https?:\/\/100\.|\.tar\.gz/);
+    assert.doesNotMatch(html.replace(`<script>${copyScript}</script>`, ''), /undefined|NaN|<script\b|https?:\/\/100\.|\.tar\.gz/);
     for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-      if (link.startsWith('#')) assert.ok(html.includes('id="' + link.substring(1) + '"'), link);
-      else assert.ok(output.has(link), path + ' → ' + link);
+      const [target, anchor] = link.split('#');
+      const dest = output.get(target || path);
+      assert.ok(dest, path + ' → ' + link);
+      if (anchor) assert.ok(dest.includes('id="' + anchor + '"'), link);
     }
     if (path.startsWith('/compare/')) continue;
-    for (const key of ['a','b','c']) {
+    for (const key of ['a','b','c','d']) {
       assert.ok(html.includes('href="/' + key + path.substring(2) + '"'), 'missing equivalent view ' + path);
     }
     const current = stories.find(s => path.endsWith('/' + s.id + '/'));
@@ -50,7 +53,7 @@ test('local concept review only serves the five matched views in each design', a
       if (actual > width) problems.push({path,width,actual});
     }
     if (path === '/compare/') {
-      assert.equal(page.frames().length, 4);
+      assert.equal(page.frames().length, 5);
       await page.frameLocator('iframe').first().locator('.trial a[href="/b/"]').click();
       await page.waitForURL(origin + '/b/');
       continue;
@@ -61,4 +64,22 @@ test('local concept review only serves the five matched views in each design', a
     }
   }
   assert.deepEqual(problems, []);
+  await context.grantPermissions(['clipboard-read','clipboard-write']);
+  for (const s of stories) {
+    await page.goto(origin + '/d/' + s.id + '/');
+    await page.getByRole('link', {name:/For the press/}).click();
+    assert.ok(page.url().endsWith('/#quote'));
+    await page.locator('#copy').click();
+    await page.waitForSelector('#result:text("Quote and source copied.")');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.equal(copied, await page.locator('#excerpt').textContent());
+    for (const text of [s.caveat,s.question,s.date,s.run,s.scope]) assert.ok(copied.includes(text));
+  }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {value:undefined});
+    document.execCommand = () => false;
+  });
+  await page.locator('#copy').click();
+  assert.equal(await page.evaluate(() => getSelection().toString()), await page.locator('#excerpt').textContent());
+  assert.match(await page.locator('#result').textContent(), /Text selected/);
 });

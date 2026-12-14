@@ -88,7 +88,13 @@ Use labels and shape alongside color. Test keyboard access, zoom, contrast
 and reading order on narrow screens. Core reading and verification must
 work without JavaScript.
 
-Compare three concepts before choosing the implementation. Use the same
+Use C’s question, answer and chart layout with B’s timeline on a cool
+off-white background. Lead with a question a voter might ask locally.
+Keep the press link secondary and copy the qualification with the quote.
+See [the owner review](topic-map.md#owner-review-and-revision-d--13-december-2026)
+for the reasoning and remaining reader checks.
+
+Compare the revision with the three original concepts. Use the same
 shelter studies, captions and qualifications on home, topic and finding
 pages at 360 px and desktop widths.
 

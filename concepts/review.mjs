@@ -1,16 +1,20 @@
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { studies, chart, evidence } from './studies.mjs';
 import { render as editorial } from './editorial.mjs';
 import { render as journalism } from './journalism.mjs';
 import { render as policy } from './policy.mjs';
+import { render as questions, copyScript } from './questions.mjs';
 
 const concepts = [
   ['a', 'Editorial Research', editorial],
   ['b', 'Data Journalism', journalism],
   ['c', 'Public Policy Review', policy],
+  ['d', 'Your questions', questions],
 ];
+const copyHash = createHash('sha256').update(copyScript).digest('base64');
 const shared = readFileSync(new URL('./review.css', import.meta.url), 'utf8');
 const route = (key, page, id) => '/' + key + '/' + (page === 'home' ? '' : page === 'topic' ? 'shelter/' : id + '/');
 
@@ -41,8 +45,8 @@ export function pages(stories) {
     const sections = [['Home', '/compare/'], ['Topic', '/compare/shelter/'],
       ...stories.map(s => [s.label, route('compare','finding',s.id)])];
     output.set(compare, layout('Compare · ' + current, bar('compare'), `<main id="main" class="comparison">
-      <h1>One story, three designs</h1>
-      <p>Compare the same page at narrow widths. Open a design heading for the full view.</p>
+      <h1>One story, four designs</h1>
+      <p><a href="${route('d',page,story.id)}">Open the revised design (D) →</a> Or compare the same page at narrow widths below.</p>
       <nav aria-label="Page to compare">${sections.map(([label,path]) => `<a href="${path}" ${path===compare?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
       <div>${concepts.map(([key,name]) => {
         const path = route(key,page,story.id);
@@ -61,7 +65,8 @@ export function serve(output) {
     const html = output.get(path);
     response.writeHead(html ? 200 : 404, {
       'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'" +
+        (path.startsWith('/d/') ? `; script-src 'sha256-${copyHash}'` : ''),
       'X-Robots-Tag':'noindex, nofollow',
     });
     response.end(html ?? 'Unknown design trial page');

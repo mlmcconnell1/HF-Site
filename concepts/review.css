@@ -7,7 +7,7 @@ body {margin:0; font-family:system-ui,sans-serif}
 .trial>a {color:inherit;text-decoration:none;padding:12px;display:block}
 .trial>a:is([aria-current],:hover) {background:#e0e7eb;color:#14202c}
 .trial>span {font-weight:400;margin-right:2vw}
-@media(max-width:870px){.trial a span{display:none}.trial>span{font-size:11px;margin-right:auto}.trial a{padding:13px 10px}}
+@media(max-width:1100px){.trial a span{display:none}.trial>span{font-size:11px;margin-right:auto}.trial a{padding:13px 8px}}
 @media(max-width:380px){.trial>span{max-width:88px}}
 .comparison {min-height:100vh;background:#f1f3f5;color:#18212b;padding:2vw}
 .comparison h1 {margin:0;font-size:clamp(1.7rem,3vw,3rem);letter-spacing:-.05em}
@@ -16,10 +16,11 @@ body {margin:0; font-family:system-ui,sans-serif}
 .comparison a {color:inherit;text-underline-offset:4px}
 .comparison nav a {font-size:14px;padding:8px 12px}
 .comparison [aria-current] {background:#192129;color:white}
-.comparison>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25vw}
+.comparison>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25vw}
+@media(min-width:1600px){.comparison>div{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .comparison h2 {font-size:1rem}
 .comparison iframe {width:100%;height:76vh;min-height:575px;border:1px solid #bbc5ca;background:white}
-@media(max-width:1060px){.comparison>div{grid-template-columns:1fr}.comparison{padding:18px}}
+@media(max-width:790px){.comparison>div{grid-template-columns:1fr}.comparison{padding:18px}}
 .interval {margin:0;min-width:0;padding:clamp(16px,2vw,32px);font:15px/1.45 system-ui,sans-serif;text-align:left;color:var(--plot-ink,#15342f);background:var(--plot-bg,#f4f5f0);font-variant-numeric:tabular-nums}
 .interval-label {font-weight:750;font-size:12px;letter-spacing:.065em;text-transform:uppercase;margin-bottom:10px}
 .interval>strong {display:block;font-size:clamp(16px,1.3vw,20px);line-height:1.24;letter-spacing:-.02em}

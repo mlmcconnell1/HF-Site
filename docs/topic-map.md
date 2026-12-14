@@ -74,10 +74,11 @@ The server exposes only the review pages. No Worker deploy is involved.
 
 | Route | What to compare |
 | --- | --- |
-| `/compare/` | Three narrow homepages, with links to topic and study comparisons |
+| `/compare/` | Four homepages, with links to topic and study comparisons |
 | `/a/` | Editorial Research, an illustrated lead and article hierarchy |
 | `/b/` | Data Journalism, a prominent interval chart and time windows |
 | `/c/` | Public Policy Review, a question brief, caveat and study list |
+| `/d/` | Your questions, the revised design with a timeline and a press link |
 
 The top bar keeps the current page when switching designs. The comparison
 panes scroll independently. Use the links above the panes to examine a
@@ -121,3 +122,17 @@ the interval before giving the chart more prominence.
 
 **Reader observations.** Pending. Record which audience participated,
 the device, the tasks attempted, errors and the reasons for any selection.
+
+## Owner review and revision D · 13 December 2026
+
+The owner chose C’s structure and B’s timeline. C’s institutional voice
+made the site feel like a think tank. D opens with a question about the
+reader’s town, explains the limits of a local prediction and suggests a
+follow-up question for a community meeting. A cool off-white background
+replaces the warm paper tone. The original designs remain available.
+
+Try **For the press** from a finding. Check that the copied text names
+the right study, retains its qualification and identifies the dated run.
+On the home and topic pages the link opens the featured same-year study.
+These drafts have no public citation URL. Test the public version and
+correction status before offering quotes for publication.

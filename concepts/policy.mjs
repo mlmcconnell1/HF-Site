@@ -48,7 +48,7 @@ export function render({page, stories, story: s, url, chart, evidence}) {
   return {css,html:`<div class="brief">${nav}<main id="main">${home||finding?focus:topic}${finding?deeper:''}${table}</main></div>`};
 }
 
-const css = `
+export const css = `
 .brief {background:#fffefb;color:#142e46;font-family:Arial,sans-serif;min-height:100vh;padding-bottom:60px}
 .brief a{color:inherit;text-underline-offset:5px}
 .brief-wrap{width:min(1190px,90%);margin:auto}
