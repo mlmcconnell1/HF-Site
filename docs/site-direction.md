@@ -90,7 +90,10 @@ work without JavaScript.
 
 Use C’s question, answer and chart layout with B’s timeline on a cool
 off-white background. Lead with a question a voter might ask locally.
-Keep the press link secondary and copy the qualification with the quote.
+Use navy and gold for the masthead and green for local questions. Keep
+the timeline labels meaningful without color. Place links for the press,
+agents and researchers together below the timeline. Keep the quote, its
+qualification and source together as ordinary selectable text.
 See [the owner review](topic-map.md#owner-review-and-revision-d--13-december-2026)
 for the reasoning and remaining reader checks.
 

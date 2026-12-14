@@ -6,14 +6,13 @@ import { chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { pages, serve } from '../concepts/review.mjs';
 import { studies } from '../concepts/studies.mjs';
-import { copyScript } from '../concepts/questions.mjs';
 
 test('local concept review only serves the five matched views in each design', async t => {
   const stories = await studies(process.env.FINDINGS_DIR || resolve('.astro/design-input'));
   const output = pages(stories);
   assert.equal(output.size, 25);
   for (const [path, html] of output) {
-    assert.doesNotMatch(html.replace(`<script>${copyScript}</script>`, ''), /undefined|NaN|<script\b|https?:\/\/100\.|\.tar\.gz/);
+    assert.doesNotMatch(html, /undefined|NaN|<script\b|https?:\/\/100\.|\.tar\.gz/);
     for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const [target, anchor] = link.split('#');
       const dest = output.get(target || path);
@@ -45,8 +44,32 @@ test('local concept review only serves the five matched views in each design', a
     if (path.startsWith('/compare/') && path !== '/compare/') continue;
     await page.goto(origin + path);
     assert.equal(await page.locator('h1').count(), 1, path);
-    const summary = page.locator('#evidence summary');
-    if (await summary.count()) await summary.click();
+    if (path.startsWith('/d/')) {
+      const selected = stories.filter(s => path.endsWith('/' + s.id + '/'));
+      const expected = selected.length ? selected : stories;
+      assert.equal(await page.locator('button, header a[href="#quote"]').count(), 0);
+      await page.setViewportSize({width:360,height:780});
+      for (const [label,id] of [['For the press','quote'],['For agents','agents'],['For researchers','researchers']]) {
+        await page.getByRole('link',{name:new RegExp(label)}).click();
+        const panel = page.locator('.resource:visible');
+        assert.equal(await panel.getAttribute('id'),id);
+        const items = panel.locator(id==='researchers' ? 'details' : 'blockquote');
+        assert.equal(await items.count(),expected.length);
+        for (const [i,s] of expected.entries()) {
+          const item = items.nth(i);
+          if (id==='researchers') await item.locator('summary').click();
+          const text = await item.evaluate(el => {
+            window.getSelection().selectAllChildren(el);
+            return window.getSelection().toString();
+          });
+          for (const value of [s.run,s.date,s.question,id==='quote'?s.caveat:s.summary]) assert.ok(text.includes(value),value);
+        }
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),360);
+      }
+    } else {
+      const summary = page.locator('#evidence summary');
+      if (await summary.count()) await summary.click();
+    }
     for (const width of [360, 768, 1366]) {
       await page.setViewportSize({width, height: 850});
       const actual = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -64,22 +87,4 @@ test('local concept review only serves the five matched views in each design', a
     }
   }
   assert.deepEqual(problems, []);
-  await context.grantPermissions(['clipboard-read','clipboard-write']);
-  for (const s of stories) {
-    await page.goto(origin + '/d/' + s.id + '/');
-    await page.getByRole('link', {name:/For the press/}).click();
-    assert.ok(page.url().endsWith('/#quote'));
-    await page.locator('#copy').click();
-    await page.waitForSelector('#result:text("Quote and source copied.")');
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
-    assert.equal(copied, await page.locator('#excerpt').textContent());
-    for (const text of [s.caveat,s.question,s.date,s.run,s.scope]) assert.ok(copied.includes(text));
-  }
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', {value:undefined});
-    document.execCommand = () => false;
-  });
-  await page.locator('#copy').click();
-  assert.equal(await page.evaluate(() => getSelection().toString()), await page.locator('#excerpt').textContent());
-  assert.match(await page.locator('#result').textContent(), /Text selected/);
 });

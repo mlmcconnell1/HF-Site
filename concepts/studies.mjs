@@ -79,8 +79,8 @@ export function chart(s) {
   </figure>`;
 }
 
-export function evidence(s) {
-  return `<details id="evidence" class="record"><summary>Check the evidence and citation</summary>
+export function evidence(s, id = 'evidence') {
+  return `<details id="${id}" class="record"><summary>Check the evidence and citation</summary>
     <p><b>Original question</b><br>${s.question}</p>
     <p>${s.summary}</p>
     <p>${s.response ? 'Outcome years exclude 2021–2024. The groups differed in bed growth after an initial rise in the count.' :

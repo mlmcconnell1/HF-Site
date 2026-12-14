@@ -78,7 +78,7 @@ The server exposes only the review pages. No Worker deploy is involved.
 | `/a/` | Editorial Research, an illustrated lead and article hierarchy |
 | `/b/` | Data Journalism, a prominent interval chart and time windows |
 | `/c/` | Public Policy Review, a question brief, caveat and study list |
-| `/d/` | Your questions, the revised design with a timeline and a press link |
+| `/d/` | Your questions, with a timeline and links for press, agents and researchers |
 
 The top bar keeps the current page when switching designs. The comparison
 panes scroll independently. Use the links above the panes to examine a
@@ -131,8 +131,14 @@ reader’s town, explains the limits of a local prediction and suggests a
 follow-up question for a community meeting. A cool off-white background
 replaces the warm paper tone. The original designs remain available.
 
-Try **For the press** from a finding. Check that the copied text names
-the right study, retains its qualification and identifies the dated run.
-On the home and topic pages the link opens the featured same-year study.
-These drafts have no public citation URL. Test the public version and
-correction status before offering quotes for publication.
+The owner requested more color and a quieter place for specialist links.
+Below the timeline, three boxes open resources for the current finding
+or all three studies on the home and topic pages. They stack on phones.
+
+- **For the press** keeps the qualification and dated source with each
+  quote. Select and copy the text directly. These drafts have no public
+  citation URL. Check version and correction status before publication.
+- **For agents** provides a review prompt with the original numbers and
+  interpretation. It does not grant an assistant access to private data.
+- **For researchers** opens the original comparisons, estimates and
+  reproduction details. The public archive remains pending.

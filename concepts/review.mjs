@@ -1,12 +1,11 @@
 import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { studies, chart, evidence } from './studies.mjs';
 import { render as editorial } from './editorial.mjs';
 import { render as journalism } from './journalism.mjs';
 import { render as policy } from './policy.mjs';
-import { render as questions, copyScript } from './questions.mjs';
+import { render as questions } from './questions.mjs';
 
 const concepts = [
   ['a', 'Editorial Research', editorial],
@@ -14,7 +13,6 @@ const concepts = [
   ['c', 'Public Policy Review', policy],
   ['d', 'Your questions', questions],
 ];
-const copyHash = createHash('sha256').update(copyScript).digest('base64');
 const shared = readFileSync(new URL('./review.css', import.meta.url), 'utf8');
 const route = (key, page, id) => '/' + key + '/' + (page === 'home' ? '' : page === 'topic' ? 'shelter/' : id + '/');
 
@@ -65,8 +63,7 @@ export function serve(output) {
     const html = output.get(path);
     response.writeHead(html ? 200 : 404, {
       'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'" +
-        (path.startsWith('/d/') ? `; script-src 'sha256-${copyHash}'` : ''),
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
       'X-Robots-Tag':'noindex, nofollow',
     });
     response.end(html ?? 'Unknown design trial page');
