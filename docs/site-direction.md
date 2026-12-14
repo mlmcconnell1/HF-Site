@@ -61,7 +61,7 @@ and timing before treating related estimates as independent evidence.
 | Home | A clear masthead, a featured question with a useful chart and qualified takeaway, populated topics, recent research, guides and a visible route to sources and corrections. |
 | Topic | A brief explanation, related findings, differences in scope, unresolved questions and a link to the complete index. |
 | Findings index | Show actual research early. Keep search prominent and move specialist controls such as provenance tier and lifecycle status into advanced search. Preserve shareable filters and no-JavaScript browsing. |
-| Finding | Show the question, authored short answer, verdict, key caveat and scope together. Follow with an annotated visual, what the evidence shows and cannot show, what could change the conclusion, methods, independent review and history. Keep material warnings visible. |
+| Finding | Put **The bottom line** directly below the question, before the chart. Keep the verdict, key caveat and scope visible alongside it. Follow with an annotated visual, what the evidence shows and cannot show, what could change the conclusion, methods, independent review and history. Keep material warnings visible. |
 | Press and policy | Offer a quotable summary with its qualification, policy relevance and limits, a dated citation, credited chart and data downloads where permitted, reuse terms and a contact route. |
 
 The publisher owns questions, headlines, claims, numbers and interpretation.
@@ -71,6 +71,34 @@ upstream. HF-Site renders the approved record. Follow the
 [publication contract](results-publication-spec.md) for exact fields and
 lifecycle behavior. Coordinate contract changes before changing page order
 or suppressing any required material.
+
+## The bottom line
+
+Make **The bottom line** the default short answer on each finding page.
+Give it a subtle background and write one or two sentences a reader could
+repeat at a community meeting. A verdict of “inconclusive” can still leave
+readers with useful information about the size of a possible association.
+
+- **Direction.** Say which way the result points or whether the evidence
+  leaves both directions open.
+- **Magnitude.** When supported, give the plausible range in familiar
+  units. Name the comparison, denominator and time period. Prefer the
+  numbers to judgments like “small” or “large.”
+- **Limits.** Keep the most important qualification with the answer.
+  Explain what the study cannot establish, including cause and effect
+  where relevant.
+
+If the evidence cannot narrow down either direction or size, explain why
+when that helps the reader. If no useful summary is defensible, omit the
+box and record the reason in editorial review. Keep the question, verdict,
+limitations and evidence visible. Never fill the space with a claim of
+“no effect” based on uncertainty alone.
+
+Use publisher-approved wording. Check any proposed numerical threshold
+against the reported intervals and reasonable alternative analyses before
+highlighting it. A confidence interval describes uncertainty under the
+study’s assumptions. Its endpoints are not hard limits on what can happen
+in a particular community.
 
 ## Visual direction and decision process
 

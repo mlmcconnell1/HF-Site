@@ -28,6 +28,20 @@ The first pair can share an axis with matching units. Samples vary and can
 overlap. They are not independent replications. Keep the third study on a
 separate scale. It compares groups under different eligibility rules.
 
+### Shelter example for editorial review
+
+Apply [The bottom line](site-direction.md#the-bottom-line) separately to
+each finding. For the first two studies, the reported 95% confidence
+intervals per 100 additional year-round shelter beds span **1.01 fewer to
+4.07 more** people counted without shelter in the same year and **4.75 fewer
+to 3.85 more** the following year. Both include zero.
+
+Both reported intervals fall within five people in either direction.
+Ask the research team to check that observation against alternative
+analyses before proposing it as a takeaway. It is not an approved bound
+on the association or a prediction for a town. The after-rise study uses
+a different denominator, so the five-person comparison does not apply.
+
 ## When the catalog changes
 
 - **Empty** — give the mission and a route to suggest a question. Never

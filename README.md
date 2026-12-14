@@ -6,7 +6,9 @@ Static research findings site for HHP-Lab. Astro renders the published packages,
 
 We help the public evaluate claims about homelessness. Start with questions
 people ask, explain what the evidence supports and make it easy to check our
-work. Give inconvenient and inconclusive findings equal standing.
+work. Give inconvenient and inconclusive findings equal standing. Aim to
+open each finding with [The bottom line](docs/site-direction.md#the-bottom-line),
+including what the evidence can tell us about size even when direction is unclear.
 
 - [Editorial and design charter](docs/site-direction.md) covers our audience,
   topic map, visual direction, press needs and independent review by people
