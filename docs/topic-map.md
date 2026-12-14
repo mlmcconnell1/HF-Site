@@ -43,6 +43,8 @@ intervals per 100 additional year-round shelter beds span **1.01 fewer to
 to 3.85 more** the following year. Both include zero.
 
 Both reported intervals fall within five people in either direction.
+The D home and shelter pages illustrate this wording in a draft bottom
+line. Each finding presents its own comparison under the question.
 Ask the research team to check that observation against alternative
 analyses before proposing it as a takeaway. It is not an approved bound
 on the association or a prediction for a town. The after-rise study uses

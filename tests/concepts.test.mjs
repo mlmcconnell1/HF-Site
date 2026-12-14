@@ -70,6 +70,20 @@ test('local concept review serves matched views and the reader glossary', async 
     } else if (path.startsWith('/d/')) {
       const selected = stories.filter(s => path.endsWith('/' + s.id + '/'));
       const expected = selected.length ? selected : stories;
+      const line = page.locator('.bottom-line');
+      assert.equal(await line.locator('h2').textContent(),'The bottom line');
+      assert.equal(await page.getByText('What to ask locally').count(),0);
+      if (selected.length) {
+        const [s] = selected;
+        assert.equal(await page.locator('h1 + .bottom-line').count(),1);
+        const text = await line.textContent();
+        if (s.response) assert.doesNotMatch(text,/100 additional beds/);
+        else assert.ok(text.includes(Math.abs(s.low)+' fewer to '+s.high+' more'));
+      } else assert.match(await line.textContent(), /both studies/);
+      const panels = page.locator('.bottom-line, .audiences a, .front-grid details');
+      const bars = await panels.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).borderLeftWidth));
+      assert.equal(bars.length,path==='/d/'?5:4);
+      assert.ok(bars.every(width=>width==='8px'));
       assert.equal(await page.locator('button, header a[href="#quote"]').count(), 0);
       await page.setViewportSize({width:360,height:780});
       for (const [label,id] of [['For the press','quote'],['For agents','agents'],['For researchers','researchers']]) {

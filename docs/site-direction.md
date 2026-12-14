@@ -142,8 +142,10 @@ work without JavaScript.
 
 Use C’s question, answer and chart layout with B’s timeline on a cool
 off-white background. Lead with a question a voter might ask locally.
-Use navy and gold for the masthead and green for local questions. Keep
-the timeline labels meaningful without color. Place links for the press,
+Use navy and gold for the masthead and green for the bottom line. Give
+each pastel panel a bold, full-height left border in a deeper shade of
+its color. Keep the timeline labels meaningful without color.
+Place links for the press,
 agents and researchers together below the timeline. Keep the quote, its
 qualification and source together as ordinary selectable text.
 See [the owner review](topic-map.md#owner-review-and-revision-d--13-december-2026)

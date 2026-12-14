@@ -34,7 +34,13 @@ export function render({page, stories, story: s, url, chart, evidence}) {
   const home = page === 'home';
   const selected = finding ? [s] : stories;
   const title = finding ? s.title : 'How long after shelters add beds should we look for a change?';
-  const answer = finding ? answers[s.id] : 'Start with the year the beds were added, then check the next year. If more people were already sleeping outside, ask a different question. How did places that added beds compare with places that didn’t change much?';
+  const takeaway = !finding
+    ? 'When shelters added beds, the number of people counted without shelter showed no clear rise or fall that year or the next. For every 100 additional beds, both studies’ 95% confidence intervals stayed within five people in either direction.'
+    : s.response ? answers[s.id]
+    : `The count showed no clear rise or fall ${s.label === 'Same year' ? 'that year' : 'the following year'}. For every 100 additional beds, the 95% confidence interval ranged from ${Math.abs(s.low)} fewer to ${s.high} more people counted without shelter.`;
+  const bottomLine = `<section class="bottom-line${finding?'':' brief-wrap'}" aria-labelledby="bottom-line">
+    <h2 id="bottom-line">The bottom line</h2><p>${takeaway}</p>
+  </section>`;
   const timeline = `<section class="brief-wrap windows" id="timing">
     <h2>Does the timing matter?</h2>
     <div class="timing">${stories.map((item,i) => `<a href="${url('finding',item.id)}" ${finding && s===item?'aria-current="page"':''}>
@@ -71,14 +77,15 @@ ${answers[item.id]} ${item.caveat}</blockquote>`],
     ${masthead()}
     <main id="main">${home ? frontPage(stories,url) : `<section class="brief-focus"><div class="brief-wrap ${finding?'brief-grid':'brief-topic'}">
       <div><div class="brief-label">${finding?s.label:'Shelter &amp; homelessness'}</div>
-        <h1>${title}</h1><p class="brief-answer">${answer}</p>
+        <h1>${title}</h1>
+        ${finding?bottomLine:'<p class="brief-answer">Start with the year the beds were added, then check the next year. If more people were already sleeping outside, ask a different question. How did places that added beds compare with places that didn’t change much?</p>'}
         ${finding?`<p class="limit">${s.caveat}</p>
           <p class="limit">What does <a href="/d/glossary/#unsheltered">unsheltered</a> mean in a <a href="/d/glossary/#pit">one-night count</a>?</p>`:''}
       </div>
       ${finding?`<div class="brief-figure"><div class="brief-label">${s.label} · No clear direction</div>
         ${chart(s)}<div class="explain">The line crosses zero. That means the numbers are consistent with ${s.response?'either group seeing a larger drop':'both a drop and a rise'}.</div></div>`:''}
     </div></section>`}
-    <div class="brief-wrap brief-callout"><b>What to ask locally</b><span>${s.response?'Was the number of people sleeping outside already rising before the shelter expanded?':'How many people who used a shelter here moved into lasting housing? A count on one night each year can’t tell us that.'}</span></div>
+    ${finding?'':bottomLine}
     ${home?'':timeline}${audiences}
     </main></div>`};
 }
@@ -97,7 +104,7 @@ const css = base + frontCss + `
 .glossary nav{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}
 .glossary nav a{background:#dcefea;padding:12px;font-weight:bold}
 .glossary section{padding:24px 16px;border-top:1px solid #afbfcb;scroll-margin-top:12px}
-.glossary section:target{background:#fff3d9}
+.glossary section:target{background:#fff3d9;--bar:#b35c12}
 .public .glossary h2{font-size:29px}
 .public .glossary p{font:18px/1.55 Arial;margin:12px 0}
 .public .limit{margin-top:14px;font:16px/1.5 Arial;color:#42566c}
@@ -105,8 +112,14 @@ const css = base + frontCss + `
 .public .brief-figure>.brief-label{background:#214764;color:white}
 .public .interval-label{font:14px Arial;letter-spacing:0;text-transform:none}
 .explain{padding:0 clamp(16px,2vw,32px) 22px;font:16px/1.45 Arial}
-.public .brief-callout{background:#e4ebe4;color:#294c3d;border:0;padding:20px 24px}
-.public .brief-callout b{border-color:#38765b}
+.public :is(.bottom-line,.audiences a,.front-grid details,.glossary section:target){
+  border-inline-start:8px solid var(--bar,#195291)
+}
+.bottom-line{--bar:#26704e;background:#e4ebe4;color:#183f30;padding:20px 24px}
+.public .bottom-line h2{font:bold 14px/1.4 Arial;letter-spacing:.09em;text-transform:uppercase;margin-bottom:7px}
+.bottom-line p{font:18px/1.5 Arial}
+.bottom-line.brief-wrap{display:flex;gap:28px;align-items:center}
+.public .bottom-line.brief-wrap h2{flex-shrink:0;margin:0}
 .windows,.resource{padding-top:32px}
 .timing{display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0 16px}
 .timing a{--accent:#195291;padding:18px 20px 12px 0;border-top:3px solid var(--accent);position:relative;text-decoration:none}
@@ -119,8 +132,8 @@ const css = base + frontCss + `
 .windows p,.resource>p{color:#42566c;font:16px/1.5 Arial;margin-top:10px}
 .audiences{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding-top:32px}
 .audiences a{background:#e2ebf6;color:#163f70;padding:20px;text-decoration:none;font:16px/1.4 Arial}
-.audiences a:nth-child(2){background:#dcefea;color:#15584e}
-.audiences a:nth-child(3){background:#faebce;color:#753f12}
+.audiences a:nth-child(2){--bar:#087367;background:#dcefea;color:#15584e}
+.audiences a:nth-child(3){--bar:#b35c12;background:#faebce;color:#753f12}
 .audiences strong{display:flex;justify-content:space-between;font:600 23px/1.25 Georgia;margin-bottom:6px}
 .audiences a:hover strong{text-decoration:underline}
 .resource{display:none;max-width:780px;scroll-margin-top:12px}
@@ -129,6 +142,9 @@ const css = base + frontCss + `
 .resource h3{margin:24px 0 12px}
 .resource details{background:white;margin-bottom:16px}
 @media(max-width:850px){
+.bottom-line.brief-wrap{display:grid;gap:7px}
+.bottom-line{padding:16px}
+.bottom-line p{font-size:17px}
 .timing,.audiences{grid-template-columns:1fr}
 .timing a{border-left:3px solid var(--accent);border-top:0;padding:0 0 24px 20px}
 .timing a:before{left:-7px;top:3px}
