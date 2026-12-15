@@ -36,13 +36,40 @@ const pictures = {
     <path d="M109 134q52-52 106 0" fill="none" stroke="#143954" stroke-width="7"/>`,
 };
 
-export function frontPage(stories,url) {
+// Extend the scenery on either side while keeping the original drawings in proportion.
+const scenery = {
+  'shelter-beds-same-year': `<path fill="#214764" d="M-80 0h480v172H-80z"/>
+    <path fill="#abcce6" d="M-80 0H0v136h-80zM320 0h80v136h-80z"/>
+    ${block(-68,43,'#38628b')}${block(334,43,'#5884a7')}`,
+  'shelter-beds-one-year-lag': `<path fill="#bce2dc" d="M-80 0h480v172H-80z"/>
+    <path fill="#68ac9a" d="M-80 43L0 104H320L400 24V172H-80Z"/>
+    <path fill="#246859" d="M-80 142L0 123H320L400 58V172H-80Z"/>`,
+  'shelter-capacity-after-prior-unsheltered-rise': `<path fill="#f9dfaf" d="M-80 0h480v172H-80z"/>
+    <path fill="#cf8357" d="M-80 98L0 54 320 96 400 35V172H-80Z"/>
+    ${block(-62,76,'#52809a')}${block(329,77,'#a54e39')}
+    <path fill="#214764" d="M-80 134h480v38H-80z"/>`,
+};
+
+function studyCard(item,href,takeaway) {
+  return `<article><a href="${href}">
+    <div class="brief-label">${item.label}</div>
+    <h2>${item.title}</h2>
+    <svg viewBox="-80 0 480 172" aria-hidden="true">${scenery[item.id]}${pictures[item.id]}</svg>
+    <div class="bottom-line"><h3>The bottom line</h3><p>${takeaway}</p></div>
+    <small>${item.scope}</small>
+    <strong>Read the finding →</strong>
+  </a></article>`;
+}
+
+export function frontPage(stories,url,cardTakeaway) {
   const latest = [...stories].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))[0];
+  const cards = cardTakeaway ? `<div class="study-cards">${stories.map(item=>
+    studyCard(item,url('finding',item.id),cardTakeaway(item))).join('')}</div>` : '';
   return `<div class="brief-wrap front">
     <h1>Questions about homelessness</h1>
     <p>When a community adds shelter beds, do fewer people sleep outside? Explore what the counts can tell us.</p>
-    <div class="front-grid" id="timing">
-      ${stories.map(item=>`<article><a href="${url('finding',item.id)}">
+    <div class="front-grid${cards?' card-layout':''}" id="timing">
+      ${cards || stories.map(item=>`<article><a href="${url('finding',item.id)}">
         <svg viewBox="0 0 320 172" aria-hidden="true">${pictures[item.id]}</svg>
         <div class="brief-label">${item.label}</div>
         <h2>${item.title}</h2>
@@ -92,6 +119,20 @@ export const frontCss = `
 .front-grid details{background:#e2ebf6;padding:16px}
 .front-grid summary{cursor:pointer;font-weight:bold}
 .front-grid details a{font-size:16px}
+.front-grid.card-layout{grid-template-columns:minmax(0,3.5fr) minmax(218px,1fr);gap:28px}
+.study-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.study-cards article,.study-cards article a{display:grid;grid-template-rows:subgrid;grid-row:span 6;row-gap:0}
+.study-cards article a{height:auto}
+.study-cards .brief-label{padding-top:20px}
+.public .study-cards h2{font-size:clamp(23px,2vw,30px)}
+.study-cards svg{aspect-ratio:480/172;margin-bottom:16px}
+.study-cards .bottom-line{padding:14px 16px}
+.study-cards .bottom-line p{font:16px/1.45 Arial}
+.study-cards small{margin-block:14px}
+.study-cards article:hover{box-shadow:0 3px 16px #102f4b25}
+.study-cards a:focus-visible h2{text-decoration:underline}
+@media(max-width:1040px){.front-grid.card-layout{grid-template-columns:1fr}}
+@media(max-width:720px){.study-cards{grid-template-columns:1fr}}
 @media(max-width:1040px){.front-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.front-grid{grid-template-columns:1fr}.public .front{padding-top:24px}}
 `;

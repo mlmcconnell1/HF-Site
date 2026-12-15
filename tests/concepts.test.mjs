@@ -10,7 +10,7 @@ import { studies } from '../concepts/studies.mjs';
 test('local concept review serves matched views and the reader glossary', async t => {
   const stories = await studies(process.env.FINDINGS_DIR || resolve('.astro/design-input'));
   const output = pages(stories);
-  assert.equal(output.size, 26);
+  assert.equal(output.size, 27);
   for (const [path, html] of output) {
     assert.doesNotMatch(html, /undefined|NaN|<script\b|https?:\/\/100\.|\.tar\.gz/);
     for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -20,7 +20,7 @@ test('local concept review serves matched views and the reader glossary', async 
       assert.ok(dest, path + ' → ' + link);
       if (anchor) assert.ok(dest.includes('id="' + anchor + '"'), link);
     }
-    if (path.startsWith('/compare/') || path === '/d/glossary/') continue;
+    if (path.startsWith('/compare/') || path === '/d/glossary/' || path === '/d/cards/') continue;
     for (const key of ['a','b','c','d']) {
       assert.ok(html.includes('href="/' + key + path.substring(2) + '"'), 'missing equivalent view ' + path);
     }
@@ -62,7 +62,32 @@ test('local concept review serves matched views and the reader glossary', async 
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       }
     }
-    if (path === '/d/glossary/') {
+    if (path === '/d/cards/') {
+      const cards = page.locator('.study-cards article');
+      assert.equal(await cards.count(), stories.length);
+      assert.equal(await page.locator('.bottom-line').count(), stories.length);
+      for (const width of [1366,768,360]) {
+        await page.setViewportSize({width,height:900});
+        const first = await cards.first().boundingBox();
+        const second = await cards.nth(1).boundingBox();
+        const news = await page.locator('.card-layout aside').boundingBox();
+        assert.ok(Math.abs(first.width-second.width)<1, 'equal columns within browser rounding');
+        if (width === 1366) {
+          assert.ok(first.x < second.x && second.x < news.x && news.width < first.width);
+          assert.equal(first.y,news.y);
+        } else assert.ok(news.y > second.y);
+        assert.equal(first.y === second.y,width !== 360);
+      }
+      for (const [i,s] of stories.entries()) {
+        const card = cards.nth(i);
+        assert.equal(await card.locator('h2 + svg + .bottom-line').count(),1);
+        const summary = await card.locator('.bottom-line p').textContent();
+        await card.locator('svg').click();
+        assert.equal(page.url(),origin+'/d/'+s.id+'/');
+        assert.equal(await page.locator('.bottom-line p').textContent(),summary);
+        await page.goBack();
+      }
+    } else if (path === '/d/glossary/') {
       for (const id of ['coc','psh','sheltered','unsheltered']) {
         await page.locator(`#terms a[href="#${id}"]`).click();
         assert.equal(await page.locator('section:target').getAttribute('id'),id);

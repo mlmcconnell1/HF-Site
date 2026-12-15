@@ -101,6 +101,7 @@ The server exposes only the review pages. No Worker deploy is involved.
 | `/b/` | Data Journalism, a prominent interval chart and time windows |
 | `/c/` | Public Policy Review, a question brief, caveat and study list |
 | `/d/` | Illustrated front page with updates, plus a timeline on topic and finding pages |
+| `/d/cards/` | Alternate front page with two study columns and a narrow updates column |
 | `/d/glossary/` | Reader definitions shared with the Astro glossary at `/glossary/` |
 
 The top bar keeps the current page when switching designs. The comparison
@@ -109,6 +110,11 @@ full-width design. Findings open a disclosure with the original question,
 numerical summary, run identifier and evidence limitations.
 
 ### Front page trial
+
+Compare D with the **Study cards** trial. Ask readers to explain each
+result before opening the finding. Each card presents the question,
+illustration and the same bottom line as the full finding. On smaller
+screens updates follow the studies. On phones the cards stack.
 
 D uses three illustrated questions and a **What’s new** column. The grid
 becomes two columns on tablets and one on phones. The illustrations show

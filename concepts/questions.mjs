@@ -29,15 +29,19 @@ export function glossaryPage() {
     </main></div>`};
 }
 
-export function render({page, stories, story: s, url, chart, evidence}) {
+function studyTakeaway(s) {
+  if (s.response) return answers[s.id];
+  return `The count showed no clear rise or fall ${s.label === 'Same year' ? 'that year' : 'the following year'}. For every 100 additional beds, the 95% confidence interval ranged from ${Math.abs(s.low)} fewer to ${s.high} more people counted without shelter.`;
+}
+
+export function render({page, stories, story: s, url, chart, evidence, cards = false}) {
   const finding = page === 'finding';
   const home = page === 'home';
   const selected = finding ? [s] : stories;
   const title = finding ? s.title : 'How long after shelters add beds should we look for a change?';
   const takeaway = !finding
     ? 'When shelters added beds, the number of people counted without shelter showed no clear rise or fall that year or the next. For every 100 additional beds, both studies’ 95% confidence intervals stayed within five people in either direction.'
-    : s.response ? answers[s.id]
-    : `The count showed no clear rise or fall ${s.label === 'Same year' ? 'that year' : 'the following year'}. For every 100 additional beds, the 95% confidence interval ranged from ${Math.abs(s.low)} fewer to ${s.high} more people counted without shelter.`;
+    : studyTakeaway(s);
   const bottomLine = `<section class="bottom-line${finding?'':' brief-wrap'}" aria-labelledby="bottom-line">
     <h2 id="bottom-line">The bottom line</h2><p>${takeaway}</p>
   </section>`;
@@ -75,7 +79,7 @@ ${answers[item.id]} ${item.caveat}</blockquote>`],
     </section>`).join('')}`;
   return {css, html:`<div class="brief public">
     ${masthead()}
-    <main id="main">${home ? frontPage(stories,url) : `<section class="brief-focus"><div class="brief-wrap ${finding?'brief-grid':'brief-topic'}">
+    <main id="main">${home ? frontPage(stories,url,cards ? studyTakeaway : undefined) : `<section class="brief-focus"><div class="brief-wrap ${finding?'brief-grid':'brief-topic'}">
       <div><div class="brief-label">${finding?s.label:'Shelter &amp; homelessness'}</div>
         <h1>${title}</h1>
         ${finding?bottomLine:'<p class="brief-answer">Start with the year the beds were added, then check the next year. If more people were already sleeping outside, ask a different question. How did places that added beds compare with places that didn’t change much?</p>'}
@@ -85,7 +89,7 @@ ${answers[item.id]} ${item.caveat}</blockquote>`],
       ${finding?`<div class="brief-figure"><div class="brief-label">${s.label} · No clear direction</div>
         ${chart(s)}<div class="explain">The line crosses zero. That means the numbers are consistent with ${s.response?'either group seeing a larger drop':'both a drop and a rise'}.</div></div>`:''}
     </div></section>`}
-    ${finding?'':bottomLine}
+    ${finding||cards?'':bottomLine}
     ${home?'':timeline}${audiences}
     </main></div>`};
 }
@@ -116,7 +120,7 @@ const css = base + frontCss + `
   border-inline-start:8px solid var(--bar,#195291)
 }
 .bottom-line{--bar:#26704e;background:#e4ebe4;color:#183f30;padding:20px 24px}
-.public .bottom-line h2{font:bold 14px/1.4 Arial;letter-spacing:.09em;text-transform:uppercase;margin-bottom:7px}
+.public .bottom-line :is(h2,h3){font:bold 14px/1.4 Arial;letter-spacing:.09em;text-transform:uppercase;margin-bottom:7px}
 .bottom-line p{font:18px/1.5 Arial}
 .bottom-line.brief-wrap{display:flex;gap:28px;align-items:center}
 .public .bottom-line.brief-wrap h2{flex-shrink:0;margin:0}

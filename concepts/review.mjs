@@ -39,8 +39,13 @@ export function pages(stories) {
           key.toUpperCase() + '<span> · ' + name + '</span>'}</a>`).join('');
     for (const [key, name, render] of concepts) {
       const url = (section, id = story.id) => route(key, section, id);
+      if (key === 'd' && page === 'home') {
+        const cards = render({page,stories,story,url,chart,evidence,cards:true});
+        output.set('/d/cards/', layout('Study cards', '<span>Design trial · Illustrative copy</span><a href="/d/">Original D</a><a href="/d/cards/" aria-current="page">Study cards</a>', cards.html,cards.css));
+      }
       const {css,html} = render({ page, stories, story, url, chart, evidence });
-      output.set(url(page), layout(name + ' · ' + current, bar(key), html, css));
+      const trial = key==='d' ? '<a href="/d/cards/" target="_top">Cards</a>' : '';
+      output.set(url(page), layout(name + ' · ' + current, bar(key) + trial, html, css));
     }
     const sections = [['Home', '/compare/'], ['Topic', '/compare/shelter/'],
       ...stories.map(s => [s.label, route('compare','finding',s.id)])];
