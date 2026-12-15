@@ -10,7 +10,8 @@ import { studies } from '../concepts/studies.mjs';
 test('local concept review serves matched views and the reader glossary', async t => {
   const stories = await studies(process.env.FINDINGS_DIR || resolve('.astro/design-input'));
   const output = pages(stories);
-  assert.equal(output.size, 27);
+  const original = stories.filter(s=>!s.sheltered);
+  assert.equal(output.size, 27 + stories.length - original.length);
   for (const [path, html] of output) {
     assert.doesNotMatch(html, /undefined|NaN|<script\b|https?:\/\/100\.|\.tar\.gz/);
     for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -21,10 +22,10 @@ test('local concept review serves matched views and the reader glossary', async 
       if (anchor) assert.ok(dest.includes('id="' + anchor + '"'), link);
     }
     if (path.startsWith('/compare/') || path === '/d/glossary/' || path === '/d/cards/') continue;
-    for (const key of ['a','b','c','d']) {
+    const current = stories.find(s => path.endsWith('/' + s.id + '/'));
+    for (const key of current?.sheltered ? ['d'] : ['a','b','c','d']) {
       assert.ok(html.includes('href="/' + key + path.substring(2) + '"'), 'missing equivalent view ' + path);
     }
-    const current = stories.find(s => path.endsWith('/' + s.id + '/'));
     if (current) {
       assert.ok(html.includes(current.summary));
       assert.ok(html.includes(current.run));
@@ -48,8 +49,8 @@ test('local concept review serves matched views and the reader glossary', async 
     assert.equal(await page.locator('h1').count(), 1, path);
     if (path === '/d/') {
       const grid = page.locator('.front-grid');
-      assert.equal(await grid.locator('article svg').count(), stories.length);
-      for (const [i,s] of stories.entries()) {
+      assert.equal(await grid.locator('article svg').count(), original.length);
+      for (const [i,s] of original.entries()) {
         const card = grid.locator('article a').nth(i);
         assert.equal(await card.getAttribute('href'), '/d/' + s.id + '/');
         assert.equal(await card.locator('h2').innerText(), s.title);
@@ -95,7 +96,7 @@ test('local concept review serves matched views and the reader glossary', async 
       }
     } else if (path.startsWith('/d/')) {
       const selected = stories.filter(s => path.endsWith('/' + s.id + '/'));
-      const expected = selected.length ? selected : stories;
+      const expected = selected.length ? selected : path==='/d/' ? original : stories;
       const line = page.locator('.bottom-line');
       assert.equal(await line.locator('h2').textContent(),'The bottom line');
       assert.equal(await page.getByText('What to ask locally').count(),0);
@@ -103,7 +104,11 @@ test('local concept review serves matched views and the reader glossary', async 
         const [s] = selected;
         assert.equal(await page.locator('h1 + .bottom-line').count(),1);
         const text = await line.textContent();
-        if (s.response) assert.doesNotMatch(text,/100 additional beds/);
+        if (s.sheltered) {
+          assert.match(text,/88 more people were counted in shelter/);
+          assert.match(await page.locator('.interval').innerText(),/80.09 more to 96.46 more/);
+          assert.doesNotMatch(await page.locator('main').innerText(),/No clear direction|interval includes zero|line crosses zero/i);
+        } else if (s.response) assert.doesNotMatch(text,/100 additional beds/);
         else assert.ok(text.includes(Math.abs(s.low)+' fewer to '+s.high+' more'));
       } else assert.match(await line.textContent(), /both studies/);
       const panels = page.locator('.bottom-line, .audiences a, .front-grid details');

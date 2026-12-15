@@ -82,6 +82,15 @@ From the repo root, use the Node and pnpm versions in the README. Set
 `findings-index.json`, or use an existing private copy in the ignored
 `.astro/design-input/` directory. The repository omits these inputs.
 
+To include the fourth card, set `SHELTERED_FINDINGS_DIR` to the absolute
+path of the December 13 `final-findings/` handoff identified in HF-Analysis
+under `studies/sheltered/REVIEW.md`, or use a private copy at
+`.astro/sheltered-input/`. Only the verified same-year sheltered count
+appears on the selected design. The original comparison retains its three
+unsheltered studies. Counts in shelter and counts outside measure different
+populations. The difference between the estimates cannot tell us how many
+people moved from one to the other.
+
 ```sh
 pnpm concepts
 # In another terminal with the same input

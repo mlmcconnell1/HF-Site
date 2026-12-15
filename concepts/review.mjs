@@ -26,11 +26,12 @@ function layout(title, bar, html, css = '') {
     ${html}</body></html>`;
 }
 
-export function pages(stories) {
+export function pages(allStudies) {
+  const stories = allStudies.filter(s=>!s.sheltered);
   const output = new Map();
   const glossary = glossaryPage();
   output.set('/d/glossary/', layout('Glossary', '<span>Design trial</span><a href="/d/">D · Home</a><a href="/compare/" target="_top">Compare</a>', glossary.html, glossary.css));
-  for (const [page, story] of [['home', stories[0]], ['topic', stories[0]], ...stories.map(s => ['finding',s])]) {
+  for (const [page, story] of [['home', stories[0]], ['topic', stories[0]], ...allStudies.map(s => ['finding',s])]) {
     const compare = route('compare', page, story.id);
     const current = page === 'home' ? 'Home' : page === 'topic' ? 'Shelter' : story.label;
     const bar = selected => `<span>Design trial · Illustrative copy</span>` +
@@ -38,15 +39,18 @@ export function pages(stories) {
         `<a href="${route(key,page,story.id)}" target="_top" ${key === selected ? 'aria-current="page"' : ''}>${key === 'compare' ? name :
           key.toUpperCase() + '<span> · ' + name + '</span>'}</a>`).join('');
     for (const [key, name, render] of concepts) {
+      if (story.sheltered && key!=='d') continue;
       const url = (section, id = story.id) => route(key, section, id);
       if (key === 'd' && page === 'home') {
-        const cards = render({page,stories,story,url,chart,evidence,cards:true});
+        const cards = render({page,stories:allStudies,story,url,chart,evidence,cards:true});
         output.set('/d/cards/', layout('Study cards', '<span>Design trial · Illustrative copy</span><a href="/d/">Original D</a><a href="/d/cards/" aria-current="page">Study cards</a>', cards.html,cards.css));
       }
-      const {css,html} = render({ page, stories, story, url, chart, evidence });
+      const {css,html} = render({ page, stories:key==='d' && page!=='home'?allStudies:stories, story, url, chart, evidence });
       const trial = key==='d' ? '<a href="/d/cards/" target="_top">Cards</a>' : '';
-      output.set(url(page), layout(name + ' · ' + current, bar(key) + trial, html, css));
+      const links = story.sheltered ? '<span>Design trial · Illustrative copy</span>' : bar(key);
+      output.set(url(page), layout(name + ' · ' + current, links + trial, html, css));
     }
+    if (story.sheltered) continue;
     const sections = [['Home', '/compare/'], ['Topic', '/compare/shelter/'],
       ...stories.map(s => [s.label, route('compare','finding',s.id)])];
     output.set(compare, layout('Compare · ' + current, bar('compare'), `<main id="main" class="comparison">

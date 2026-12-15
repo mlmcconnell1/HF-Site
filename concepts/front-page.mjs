@@ -30,17 +30,20 @@ export function frontPage(stories,url,cardTakeaway) {
       <aside aria-label="Latest updates">
         <h2>What’s new</h2>
         <time>${latest.date}</time>
-        <a href="${url('topic')}">Shelter beds and one-night counts ↗</a>
+        ${latest.sheltered?`<a href="${url('finding',latest.id)}">Shelter beds and the sheltered count ↗</a>
+        <p>Our latest study looks at people counted in shelter across 107 metro areas.</p>
+        <time>${stories[0].date}</time>`:''}
+        <a href="${url('topic')}">Shelter beds and unsheltered counts ↗</a>
         <p>Three studies look at the year beds were added, the following year and places where homelessness had already risen.</p>
         <details><summary>Get findings by email</summary>
           <p>Preview only. Signups are closed.</p>
           <b>Sample email</b>
           <p>Did fewer people sleep outside after shelters added beds? The counts showed no clear direction. A one-night count can’t tell us who moved indoors.</p>
-          <a href="${url('finding',latest.id)}">Read the study →</a>
+          <a href="${url('finding',stories[0].id)}">Read the study →</a>
         </details>
       </aside>
     </div>
-    <p class="context">The first two studies share some data. The third compares groups of places. <a href="${url('topic')}">Why timing matters →</a></p>
+    <p class="context">${latest.sheltered?'The first three studies count people without shelter. The fourth counts people in shelter.':'The first two studies share some data. The third compares groups of places.'} <a href="${url('topic')}">Compare the studies →</a></p>
   </div>`;
 }
 

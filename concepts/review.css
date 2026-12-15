@@ -26,6 +26,7 @@ body {margin:0; font-family:system-ui,sans-serif}
 .interval>strong {display:block;font-size:clamp(16px,1.3vw,20px);line-height:1.24;letter-spacing:-.02em}
 .interval-axis {position:relative;margin:22px 12px 40px;height:80px;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 55px / 25% 11px repeat-x}
 .interval-axis:before {position:absolute;content:'';height:100%;left:50%;border-left:1px dashed;opacity:.65}
+.interval-axis.from-zero:before {left:0}
 .interval-axis:after {content:'';position:absolute;top:55px;left:0;right:0;height:11px;border-right:1px solid;background:linear-gradient(currentColor,currentColor) center / 100% 1px no-repeat;opacity:.45}
 .interval-range {position:absolute;top:57px;height:7px;background:var(--plot-accent,#226658);z-index:1}
 .interval-range:after,.interval-range:before {content:'';position:absolute;top:-5px;height:17px;width:3px;background:inherit}

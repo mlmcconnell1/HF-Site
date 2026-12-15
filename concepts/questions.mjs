@@ -30,6 +30,7 @@ export function glossaryPage() {
 }
 
 function studyTakeaway(s) {
+  if (s.sheltered) return s.answer;
   if (s.response) return answers[s.id];
   return `The count showed no clear rise or fall ${s.label === 'Same year' ? 'that year' : 'the following year'}. For every 100 additional beds, the 95% confidence interval ranged from ${Math.abs(s.low)} fewer to ${s.high} more people counted without shelter.`;
 }
@@ -46,14 +47,14 @@ export function render({page, stories, story: s, url, chart, evidence, cards = f
     <h2 id="bottom-line">The bottom line</h2><p>${takeaway}</p>
   </section>`;
   const timeline = `<section class="brief-wrap windows" id="timing">
-    <h2>Does the timing matter?</h2>
+    <h2>What did each study count?</h2>
     <div class="timing">${stories.map((item,i) => `<a href="${url('finding',item.id)}" ${finding && s===item?'aria-current="page"':''}>
       <span class="brief-label">0${i+1}　${item.label}</span><b>${item.title} <span aria-hidden="true">→</span></b></a>`).join('')}</div>
-    <p>The first two studies use some of the same data. The third starts with places where the count had already risen.</p>
+    <p>The first two studies use some of the same data. The third starts with places where the count had already risen.${stories.some(item=>item.sheltered)?' The fourth counts people in shelter. A rise in that count does not tell us how many people stopped sleeping outside.':''}</p>
   </section>`;
   const resources = [
     ['quote','For the press','Quotes and sources','Keep the qualification and source with each quote. These drafts are for review only.',
-      item => `<blockquote>“${answers[item.id]} ${item.caveat}”
+      item => `<blockquote>“${answers[item.id] ?? item.answer} ${item.caveat}”
 
 HHP-Lab · ${item.question}
 ${item.scope} · ${item.date} · Draft for review
@@ -65,7 +66,7 @@ HHP-Lab · ${item.question}
 ${item.scope} · ${item.date} · Run ${item.run}
 ${item.summary}
 
-${answers[item.id]} ${item.caveat}</blockquote>`],
+${answers[item.id] ?? item.answer} ${item.caveat}</blockquote>`],
     ['researchers','For researchers','Methods and evidence','Open a study record to see the original estimate, study limits, citation and reproduction status.',
       item => evidence(item, finding ? 'evidence' : 'evidence-' + item.id)],
   ];
@@ -84,10 +85,11 @@ ${answers[item.id]} ${item.caveat}</blockquote>`],
         <h1>${title}</h1>
         ${finding?bottomLine:'<p class="brief-answer">Start with the year the beds were added, then check the next year. If more people were already sleeping outside, ask a different question. How did places that added beds compare with places that didn’t change much?</p>'}
         ${finding?`<p class="limit">${s.caveat}</p>
-          <p class="limit">What does <a href="/d/glossary/#unsheltered">unsheltered</a> mean in a <a href="/d/glossary/#pit">one-night count</a>?</p>`:''}
+          <p class="limit">What does ${s.sheltered?'<a href="/d/glossary/#sheltered">sheltered</a>':'<a href="/d/glossary/#unsheltered">unsheltered</a>'} mean in a <a href="/d/glossary/#pit">one-night count</a>?</p>`:''}
       </div>
-      ${finding?`<div class="brief-figure"><div class="brief-label">${s.label} · No clear direction</div>
-        ${chart(s)}<div class="explain">The line crosses zero. That means the numbers are consistent with ${s.response?'either group seeing a larger drop':'both a drop and a rise'}.</div></div>`:''}
+      ${finding?`<div class="brief-figure"><div class="brief-label">${s.label} · ${s.sheltered?'Higher count':'No clear direction'}</div>
+        ${chart(s)}<div class="explain">${s.sheltered?'Places with more beds can accommodate more people on count night. This does not tell us whether total homelessness rose or fell.':
+          `The line crosses zero. That means the numbers are consistent with ${s.response?'either group seeing a larger drop':'both a drop and a rise'}.`}</div></div>`:''}
     </div></section>`}
     ${finding||cards?'':bottomLine}
     ${home?'':timeline}${audiences}
@@ -125,7 +127,7 @@ const css = base + frontCss + `
 .bottom-line.brief-wrap{display:flex;gap:28px;align-items:center}
 .public .bottom-line.brief-wrap h2{flex-shrink:0;margin:0}
 .windows,.resource{padding-top:32px}
-.timing{display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0 16px}
+.timing{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin:26px 0 16px}
 .timing a{--accent:#195291;padding:18px 20px 12px 0;border-top:3px solid var(--accent);position:relative;text-decoration:none}
 .timing a:nth-child(2){--accent:#12695d}
 .timing a:nth-child(3){--accent:#98501e}
