@@ -82,7 +82,7 @@ uses a different definition, explain the difference on the finding page.
 
 | Surface | Editorial priority |
 | --- | --- |
-| Home | A clear masthead, a featured question with a useful chart and qualified takeaway, populated topics, recent research, guides and a visible route to sources and corrections. |
+| Home | Two wide columns of clickable study cards and a narrow **What’s new** column. Lead each card with the question, then an illustration, the bottom line and the scope. Stack cards before updates on phones. Keep reader guides and publication history accessible. |
 | Topic | A brief explanation, related findings, differences in scope, unresolved questions and a link to the complete index. |
 | Findings index | Show actual research early. Keep search prominent and move specialist controls such as provenance tier and lifecycle status into advanced search. Preserve shareable filters and no-JavaScript browsing. |
 | Finding | Put **The bottom line** directly below the question, before the chart. Keep the verdict, key caveat and scope visible alongside it. Follow with an annotated visual, what the evidence shows and cannot show, what could change the conclusion, methods, independent review and history. Keep material warnings visible. |
@@ -140,7 +140,8 @@ Use labels and shape alongside color. Test keyboard access, zoom, contrast
 and reading order on narrow screens. Core reading and verification must
 work without JavaScript.
 
-Use C’s question, answer and chart layout with B’s timeline on a cool
+Use the [selected study cards](topic-map.md#homepage-decision--15-december-2026)
+on the homepage. For findings, use C’s question, answer and chart layout with B’s timeline on a cool
 off-white background. Lead with a question a voter might ask locally.
 Use navy and gold for the masthead and green for the bottom line. Give
 each pastel panel a bold, full-height left border in a deeper shade of

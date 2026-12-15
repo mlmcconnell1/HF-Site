@@ -18,7 +18,7 @@ const isExcludedFromSearch = Astro.url.pathname === '/'
     <meta name="theme-color" content="#f5f2eb" />
     <title>{title}</title>
   </head>
-  <body>
+  <body class:list={{ 'home-page': Astro.url.pathname === '/' }}>
     <a class="skip-link" href="#main-content">Skip to content</a>
     {isFixtureSource && (
       <aside class="preview-notice" aria-label="Preview content notice">

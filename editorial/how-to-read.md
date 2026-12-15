@@ -49,3 +49,5 @@ Reproducibility reports whether the published computation can be recreated from 
 ## Follow the publication record
 
 A superseded finding remains available with its original evidence and a link to its replacement. Browse the [findings index](/findings/) to see published findings.
+
+When citing a finding, check its current status. Include HHP-Lab, the question, publication date and finding URL. Keep the time period, population and main limitation with any quotation. If a finding has been replaced, follow the link to the current version.

@@ -35,6 +35,7 @@ test('local concept review serves matched views and the reader glossary', async 
   t.after(() => server.close());
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
+  assert.equal((await fetch(origin)).url,origin+'/d/cards/');
   assert.equal((await fetch(origin + '/.astro/design-input/findings-index.json')).status, 404);
   const browser = await chromium.launch();
   t.after(() => browser.close());
@@ -139,7 +140,7 @@ test('local concept review serves matched views and the reader glossary', async 
     }
     if (path === '/compare/') {
       assert.equal(page.frames().length, 5);
-      await page.frameLocator('iframe').first().locator('.trial a[href="/b/"]').click();
+      await page.locator('iframe').first().contentFrame().locator('.trial a[href="/b/"]').click();
       await page.waitForURL(origin + '/b/');
       continue;
     }

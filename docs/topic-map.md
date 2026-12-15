@@ -101,7 +101,7 @@ The server exposes only the review pages. No Worker deploy is involved.
 | `/b/` | Data Journalism, a prominent interval chart and time windows |
 | `/c/` | Public Policy Review, a question brief, caveat and study list |
 | `/d/` | Illustrated front page with updates, plus a timeline on topic and finding pages |
-| `/d/cards/` | Alternate front page with two study columns and a narrow updates column |
+| `/d/cards/` | Selected homepage draft, also reached from the design server root |
 | `/d/glossary/` | Reader definitions shared with the Astro glossary at `/glossary/` |
 
 The top bar keeps the current page when switching designs. The comparison
@@ -109,7 +109,20 @@ panes scroll independently. Use the links above the panes to examine a
 full-width design. Findings open a disclosure with the original question,
 numerical summary, run identifier and evidence limitations.
 
-### Front page trial
+### Homepage decision · 15 December 2026
+
+The owner selected **Study cards** for the first public draft. Readers can
+compare answers before clicking. The extra text means fewer questions fit
+on a screen, so keep the summary short. Give the two study columns more
+width than **What’s new**. Use the same ordering on phones, with the
+updates after the studies. Keep the earlier designs available for review.
+
+Astro uses active publication records and their authored headlines. The
+illustrations are shared with the design preview. The illustrative copy,
+unreleased studies and sample email control stay in the preview. Until an
+active finding is available, use two reader guides with explicit labels.
+The selection approves the layout only. Publication still requires review
+of the actual text and release snapshot.
 
 Compare D with the **Study cards** trial. Ask readers to explain each
 result before opening the finding. Each card presents the question,
@@ -146,7 +159,8 @@ they prefer.
 
 Record the decision under `homelessness-facts-public-design-q6l.5`.
 Keep browser checks, editorial judgments and observations from real readers
-separate. No concept has been approved for production.
+separate. The homepage selection is an editorial decision. Reader
+observations remain pending.
 
 ## First design review · 13 December 2026
 

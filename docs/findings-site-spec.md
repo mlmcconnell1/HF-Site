@@ -219,7 +219,7 @@ Any failure stops the build with a message naming the slug and field.
 
 | Route | Content |
 | --- | --- |
-| `/` | Featured question selected for public relevance, populated topics, three to six recent publications by latest history entry regardless of verdict, full index and reading guide |
+| `/` | Up to six active study cards by latest history entry regardless of verdict, two reader guides when empty, and a narrow updates column showing the latest status of up to four records including replacements and retractions |
 | `/findings/` | Full index with filters (§7) |
 | `/findings/<slug>/` | Finding page (§6) |
 | `/findings/<slug>/data/<file>.csv` and `/figures/<file>.svg` | Static package assets |

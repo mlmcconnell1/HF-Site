@@ -10,7 +10,7 @@ const answers = {
 
 function masthead(inGlossary = false) {
   return `<header class="brief-head"><div class="brief-wrap">
-      <a class="brief-logo" href="/d/"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><path fill="#215aa0" d="M1 15 18 1l17 14v20H1z"/><path fill="white" d="M9 16h5v5h8v-5h5v14h-5v-5h-8v5H9z"/></svg>HHP-Lab</a>
+      <a class="brief-logo" href="/d/cards/"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><path fill="#215aa0" d="M1 15 18 1l17 14v20H1z"/><path fill="white" d="M9 16h5v5h8v-5h5v14h-5v-5h-8v5H9z"/></svg>HHP-Lab</a>
       <span>Homelessness<br>in your community</span>
       <nav aria-label="Explore"><a href="/d/shelter/">Shelter questions</a><a href="${inGlossary?'/d/shelter/':''}#timing">Compare years ↓</a><a href="/d/glossary/" ${inGlossary?'aria-current="page"':''}>Glossary</a></nav>
     </div></header>`;

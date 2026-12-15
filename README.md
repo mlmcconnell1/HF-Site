@@ -49,9 +49,10 @@ for the implementation requirements and tracking issues.
 ## Local design and archive trials
 
 - [Compare the original designs and the voter-focused revision](docs/topic-map.md#review-the-prototypes) with
-  `pnpm concepts`. Open `http://127.0.0.1:4360/compare/` on the development
-  machine. This requires the matching local shelter study handoff. Trial
-  layouts, illustrative copy and inputs stay outside the production build.
+  `pnpm concepts`. Open `http://127.0.0.1:4360/` for the selected study
+  cards or `/compare/` for earlier versions. This requires the matching
+  local shelter study handoff. The Astro homepage shares the artwork and
+  uses publication text. Trial copy and inputs stay outside the public build.
 - [Run the synthetic Zenodo pilot](docs/zenodo-pilot.md) to test version
   retrieval and filename handling without uploading research material.
 

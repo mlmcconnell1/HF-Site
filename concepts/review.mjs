@@ -66,7 +66,7 @@ export function serve(output) {
   // Only rendered pages are reachable. Never serve the package tree or dist/.
   return createServer((request, response) => {
     const path = request.url.split('?')[0];
-    if (path === '/') return response.writeHead(302, { Location: '/compare/' }).end();
+    if (path === '/') return response.writeHead(302, { Location: '/d/cards/' }).end();
     const html = output.get(path);
     response.writeHead(html ? 200 : 404, {
       'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store',
@@ -82,5 +82,5 @@ if (import.meta.main) {
   const port = Number(process.env.CONCEPT_PORT || 4360);
   const directory = process.env.FINDINGS_DIR || resolve('.astro/design-input');
   const output = pages(await studies(directory));
-  serve(output).listen(port, host, () => console.log('Local design review at http://' + host + ':' + port + '/compare/'));
+  serve(output).listen(port, host, () => console.log('Local design review at http://' + host + ':' + port + '/'));
 }

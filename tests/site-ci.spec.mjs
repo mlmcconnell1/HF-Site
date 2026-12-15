@@ -8,6 +8,35 @@ const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const fixtureIndex = JSON.parse(await readFile(resolve(projectRoot, 'fixtures/findings/findings-index.json'), 'utf8'));
 const fixtures = fixtureIndex.findings;
 
+test('homepage cards show only current studies and keep updates separate', async ({ browser }) => {
+  const page = await browser.newPage({javaScriptEnabled:false});
+  await page.goto('/');
+  const cards = page.locator('main article');
+  await expect(cards).toHaveCount(6);
+  const hrefs = await cards.locator('a').evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
+  expect(new Set(hrefs).size).toBe(6);
+  for (const href of hrefs) {
+    expect(fixtures.find(f => href === '/findings/' + f.slug + '/')?.status).toBe('active');
+  }
+  await expect(cards.locator('h2 + svg + .answer h3')).toHaveCount(6);
+  const news = page.getByRole('complementary', {name:'Publication updates'});
+  await expect(news.getByText('What’s new')).toBeVisible();
+  for (const width of [1366, 768, 360]) {
+    await page.setViewportSize({width,height:900});
+    const left = await cards.first().boundingBox();
+    const center = await cards.nth(1).boundingBox();
+    const right = await news.boundingBox();
+    expect(left.y === center.y).toBe(width > 720);
+    if (width === 1366) expect(right.x > center.x && right.width < left.width).toBe(true);
+    else expect(right.y).toBeGreaterThan(center.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  const question = await cards.first().locator('h2').innerText();
+  await cards.first().locator('svg').click();
+  await expect(page.locator('h1')).toHaveText(question);
+  await page.close();
+});
+
 test('glossary terms have shareable links without JavaScript', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled:false, viewport:{ width:360, height:800 } });
   await page.goto('/how-to-read/');
