@@ -80,6 +80,10 @@ uses a different definition, explain the difference on the finding page.
 
 ## What readers should see
 
+Lead the homepage with the mission in `editorial/home.json`. Keep the
+headline and tagline independent of the current studies. Introduce
+specific research questions on their cards.
+
 | Surface | Editorial priority |
 | --- | --- |
 | Home | Two wide columns of clickable study cards and a narrow **What’s new** column. Lead each card with the question, then an illustration, the bottom line and the scope. Stack cards before updates on phones. Keep reader guides and publication history accessible. |

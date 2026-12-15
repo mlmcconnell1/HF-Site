@@ -5,6 +5,7 @@ import { latestPublicationFirst } from '../lib/findings';
 import { lifecycleLabels } from '../lib/site-routes';
 import { studyArt } from '../lib/study-art';
 import { getVerdict } from '../lib/verdicts';
+import mission from '../../editorial/home.json';
 
 const findings = (await getCollection('findings')).sort(latestPublicationFirst);
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -38,10 +39,10 @@ const guides = [
 const cards = studies.length ? studies : guides;
 ---
 
-<Base title="Questions about homelessness | HHP-Lab" description="Explore questions about homelessness, what the evidence shows and where uncertainty remains.">
+<Base title={mission.heading + ' | HHP-Lab'} description={mission.tagline}>
   <div class="front">
-    <h1>Questions about homelessness</h1>
-    <p class="intro">What do the numbers tell us about homelessness in our communities? Explore the evidence and see where questions remain.</p>
+    <h1>{mission.heading}</h1>
+    <p class="intro">{mission.tagline}</p>
     <div class="layout">
       <div class="cards">
         {cards.map(card => (
@@ -86,7 +87,7 @@ const cards = studies.length ? studies : guides;
 <style>
   .front { width:min(1190px,90%); margin:auto; padding:36px 0 56px; color:#162e49; font:16px/1.5 Arial,sans-serif; overflow-wrap:anywhere; }
   h1,h2 { margin:0; font:600 clamp(23px,2vw,30px)/1.16 Georgia,serif; letter-spacing:-.025em; }
-  h1 { font-size:clamp(34px,4vw,56px); font-weight:400; letter-spacing:-.04em; }
+  h1 { font-size:clamp(34px,4vw,56px); font-weight:400; letter-spacing:-.04em; text-wrap:balance; }
   .intro { font-size:18px; color:#334962; margin:10px 0 28px; }
   .layout { display:grid; grid-template-columns:minmax(0,3.5fr) minmax(218px,1fr); gap:28px; margin-bottom:22px; }
   .cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; align-content:start; }

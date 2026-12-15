@@ -1,4 +1,5 @@
 import { studyArt } from '../src/lib/study-art.ts';
+import mission from '../editorial/home.json' with { type: 'json' };
 
 function studyCard(item,href,takeaway) {
   return `<article><a href="${href}">
@@ -16,8 +17,8 @@ export function frontPage(stories,url,cardTakeaway) {
   const cards = cardTakeaway ? `<div class="study-cards">${stories.map(item=>
     studyCard(item,url('finding',item.id),cardTakeaway(item))).join('')}</div>` : '';
   return `<div class="brief-wrap front">
-    <h1>Questions about homelessness</h1>
-    <p>When a community adds shelter beds, do fewer people sleep outside? Explore what the counts can tell us.</p>
+    <h1>${mission.heading}</h1>
+    <p>${mission.tagline}</p>
     <div class="front-grid${cards?' card-layout':''}" id="timing">
       ${cards || stories.map(item=>`<article><a href="${url('finding',item.id)}">
         <svg viewBox="0 0 320 172" aria-hidden="true">${studyArt(item.id,false)}</svg>
@@ -45,7 +46,7 @@ export function frontPage(stories,url,cardTakeaway) {
 
 export const frontCss = `
 .public .front{padding:36px 0 28px}
-.public .front h1{margin:0 0 10px;max-width:none;font-size:clamp(34px,4vw,56px)}
+.public .front h1{margin:0 0 10px;max-width:none;font-size:clamp(34px,4vw,56px);text-wrap:balance}
 .front>p{font:18px/1.5 Arial;color:#334962}
 .front-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.94fr);gap:22px;margin:28px 0 20px}
 .front-grid article{background:white;box-shadow:0 2px 10px #102f4b10}
