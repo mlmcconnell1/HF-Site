@@ -65,6 +65,10 @@ Install dependencies with `pnpm install --frozen-lockfile`.
 
 ## Review locally and deploy to Cloudflare Workers
 
+To include **Localities** and the interactive maps, set `HF_SITE_ATLAS_DIR`
+to the absolute path of the prepared `hf-site-atlas` directory when
+building. See the [atlas handoff](docs/study-area-atlas-handoff.md).
+
 Run `pnpm exec playwright install chromium` once. Then run `pnpm workers:review`
 to check, build and serve the site on loopback (normally http://127.0.0.1:4321).
 This works without a Cloudflare account. It uses the same source selection as

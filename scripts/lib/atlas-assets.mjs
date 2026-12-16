@@ -117,7 +117,9 @@ export async function verifyAtlas(directory) {
 
   const allowedFiles = new Set(files.keys());
   for (const [name, bytes] of files) validateLinks(name, bytes, allowedFiles);
-  return files;
+  // Use the same verified snapshot for navigation and the staged map files.
+  const areas = manifest.areas.map(({ area_id, area_name }) => ({ id: area_id, name: area_name }));
+  return { files, areas };
 }
 
 /** Copy only previously verified atlas files into the fresh Astro output. */

@@ -1,6 +1,8 @@
 # Optional study area atlas handoff
 
-The site build can include a locally generated metro atlas when `HF_SITE_ATLAS_DIR` points to an absolute path. Leave the variable unset for the normal build. When it is set, the data and methods page shows a link to `/study-areas/`, and the build publishes the verified files under `dist/study-areas/`.
+The site build can include a locally generated metro atlas when `HF_SITE_ATLAS_DIR` points to an absolute path. With the atlas enabled, **Localities** appears beside **Glossary** and links to `/localities/`. Data and Methods links to both the state directory and the searchable atlas at `/study-areas/`. Leave the variable unset to omit the maps, directory and navigation links.
+
+The state directory uses the area names from the same verified manifest as the maps. Each name must end in a comma and one or more postal abbreviations separated by hyphens. For example, Cincinnati, OH-KY-IN appears under Ohio, Kentucky and Indiana. All three entries link directly to the same HTML map. The state labels describe the official metro name. The augmented study boundary can differ.
 
 The input directory must contain exactly:
 

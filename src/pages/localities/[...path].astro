@@ -1,0 +1,63 @@
+---
+import Base from '../../layouts/Base.astro';
+import { groupLocalities, type AtlasArea } from '../../lib/localities';
+
+// Emit /localities/ only in builds that also stage the verified maps.
+export function getStaticPaths() {
+  if (!import.meta.env.PROD || process.env.HF_SITE_ATLAS_AVAILABLE !== '1') return [];
+  return [{ params: { path: undefined } }];
+}
+
+const areas: AtlasArea[] = JSON.parse(process.env.HF_SITE_ATLAS_AREAS!);
+const states = groupLocalities(areas);
+---
+
+<Base title="Localities by state | HHP-Lab Findings" description="Find your metro area and compare its official boundaries with the local homelessness reporting areas used in the study.">
+  <article class="directory page-wrap" data-pagefind-body>
+    <header>
+      <p class="eyebrow">Study area maps</p>
+      <h1>Localities</h1>
+      <p>Explore {areas.length} metro areas in the shelter study. Choose a state, then select a locality to open its interactive map.</p>
+      <p>Each <strong>augmented metropolitan statistical area (MSA)</strong> combines whole
+        <a href="/glossary/#coc">Continuum of Care</a> reporting areas around a metro.
+        Compare the blue study boundary with the dashed official metro boundary on the map.</p>
+    </header>
+    <nav id="states" tabindex="-1" aria-label="Jump to a state">
+      <h2>Find your state</h2>
+      <p>Metros appear under every state in their official name. You can also <a href="/study-areas/">search by metro name or code</a>.</p>
+      <div>{states.map(state => <a href={'#' + state.code}>{state.name}</a>)}</div>
+    </nav>
+    {states.map(state => (
+      <section id={state.code} tabindex="-1" aria-labelledby={'heading-' + state.code}>
+        <div class="state-heading">
+          <h2 id={'heading-' + state.code}>{state.name}</h2>
+          <a href="#states">All states ↑</a>
+        </div>
+        <ul>
+          {state.areas.map(area => (
+            <li><a href={'/study-areas/' + area.id + '.html'}>{area.name}<span aria-hidden="true">→</span></a></li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </article>
+</Base>
+
+<style>
+  .directory { max-width: 62rem; padding-block: 3rem 5rem; overflow-wrap: anywhere; }
+  h1, h2 { margin: 0; font: 500 2rem/1.12 var(--serif); letter-spacing: -.035em; }
+  h1 { font-size: clamp(3rem, 7vw, 5rem); }
+  header { max-width: 74ch; }
+  header h1 + p { font-size: 1.2rem; }
+  nav, section { scroll-margin-top: 1rem; }
+  nav { margin-block: 2rem; background: var(--green-pale); padding: clamp(1rem,3vw,2rem); border-left: 7px solid var(--green); }
+  nav div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap: .35rem 1rem; }
+  nav div a { font-weight: 600; padding-block: .25rem; }
+  section { padding-block: 1.5rem; border-top: 1px solid var(--rule-dark); }
+  section:target h2 { box-shadow: inset 0 -.3em var(--gold); }
+  .state-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .6rem; }
+  .state-heading a { font-size: .9rem; }
+  ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,23rem),1fr)); gap: .6rem 1rem; margin: 1rem 0 0; padding: 0; }
+  li a { display: flex; justify-content: space-between; gap: .8rem; height: 100%; padding: .85rem 1rem; background: white; color: #195291; font-weight: 600; }
+  li a:hover { background: #e2ebf6; }
+</style>

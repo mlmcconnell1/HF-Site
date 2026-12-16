@@ -5,8 +5,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { verifyAtlas } from '../scripts/lib/atlas-assets.mjs';
+import { groupLocalities } from '../src/lib/localities.ts';
 
 const AREA_COUNT = 98;
+
+test('localities sort by state and metro and share one map across state lines', () => {
+  const washington = { id:'augmented-47900', name:'Washington-Arlington-Alexandria, DC-VA-MD-WV' };
+  const baltimore = { id:'augmented-12580', name:'Baltimore-Columbia-Towson, MD' };
+  const groups = groupLocalities([washington, baltimore]);
+  assert.deepEqual(groups.map(group => group.name), ['District of Columbia','Maryland','Virginia','West Virginia']);
+  assert.deepEqual(groups.find(group => group.code === 'MD').areas, [baltimore, washington]);
+  for (const group of groups) assert.ok(group.areas.includes(washington));
+  for (const name of ['Denver', 'Denver, XX']) {
+    assert.throws(() => groupLocalities([{id:'augmented-19740', name}]), /state code/);
+  }
+});
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 async function createAtlas() {
@@ -39,7 +52,9 @@ async function createAtlas() {
 
 test('verifies exactly 98 hashed atlas pages and the two declared runtime assets', async () => {
   const { directory } = await createAtlas();
-  const files = await verifyAtlas(directory);
+  const { files, areas } = await verifyAtlas(directory);
+  assert.equal(areas.length, AREA_COUNT);
+  assert.deepEqual(areas[0], { id: 'augmented-89987', name: 'Area 1' });
   assert.equal(files.size, AREA_COUNT + 3);
   assert.ok(files.has('index.html'));
   assert.ok(files.has('atlas.js'));
