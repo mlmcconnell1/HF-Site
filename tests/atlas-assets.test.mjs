@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cp, mkdtemp, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { verifyAtlas } from '../scripts/lib/atlas-assets.mjs';
+import { stageAtlas, verifyAtlas } from '../scripts/lib/atlas-assets.mjs';
 import { groupLocalities } from '../src/lib/localities.ts';
 
 const AREA_COUNT = 108;
@@ -63,6 +63,34 @@ test('verifies all manifest pages and forwards producer notes to the directory',
   assert.ok(files.has('atlas.js'));
   assert.ok(files.has('atlas.css'));
   assert.ok(files.has('augmented-88726.html'));
+});
+
+test('map footnotes keep the supplied reason once, including for areas in the annual sample', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'hhp-map-notes-'));
+  const footnote = 'Counts < 3 & gaps';
+  const escaped = 'Counts &lt; 3 &amp; gaps';
+  const areas = [
+    {id:'augmented-11111', inSample:false, footnote},
+    {id:'augmented-22222', inSample:true, footnote},
+    {id:'augmented-33333', inSample:true, footnote:''},
+  ];
+  const files = new Map(areas.map(area => [area.id + '.html', Buffer.from(
+    `<h1>Metro</h1><section class="card map-card"><svg></svg></section><aside><span class="sample">${area.inSample ? 'In' : 'Outside'} annual sample</span>${area.footnote ? '<small>' + escaped + '</small>' : ''}</aside>`
+  )]));
+  await stageAtlas({root, files, areas});
+  for (const area of areas) {
+    const name = area.id + '.html';
+    const html = await readFile(join(root, 'dist/study-areas', name), 'utf8');
+    if (!area.footnote) {
+      assert.equal(html, files.get(name).toString());
+      continue;
+    }
+    assert.equal(html.split(escaped).length, 2);
+    assert.match(html, /href="#coverage-note"/);
+    assert.match(html, /<\/svg><footer .*id="coverage-note".*<\/footer><\/section>/);
+    assert.doesNotMatch(html, /<small>/);
+    assert.ok(files.get(name).toString().includes('<small>'));
+  }
 });
 
 test('rejects incomplete sample metadata', async () => {

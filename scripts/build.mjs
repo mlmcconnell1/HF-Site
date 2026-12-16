@@ -41,6 +41,6 @@ const run = (label, entry, ...args) => {
 
 if (!directory) run('Package verification hook', 'scripts/verify-packages.mjs');
 run('Astro build', 'node_modules/astro/bin/astro.mjs', 'build');
-if (atlas) await stageAtlas({ root, files: atlas.files });
+if (atlas) await stageAtlas({ root, ...atlas });
 run('Asset sync hook', 'scripts/sync-assets.mjs');
 run('Pagefind indexing', 'node_modules/pagefind/lib/runner/bin.cjs', '--site', 'dist');

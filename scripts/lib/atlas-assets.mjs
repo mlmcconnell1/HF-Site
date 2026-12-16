@@ -132,8 +132,26 @@ export async function verifyAtlas(directory) {
   return { files, areas };
 }
 
-/** Copy only previously verified atlas files into the fresh Astro output. */
-export async function stageAtlas({ root, files }) {
+// The v2 map already carries the escaped producer note beside its sample label.
+// Move it below the interactive figure without changing the source handoff.
+function withMapFootnote(bytes, area) {
+  const html = bytes.toString('utf8');
+  const note = area.footnote.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;');
+  const inline = `<small>${note}</small>`;
+  const start = html.indexOf('<section class="card map-card"');
+  const end = html.indexOf('</section>', start);
+  const sidebar = html.slice(end);
+  if (start < 0 || end < start || !html.includes('</h1>') || !sidebar.includes(`</span>${inline}`)) {
+    fail(`Unexpected map layout or mismatched coverage note for ${area.id}`);
+  }
+  const footer = `<footer class="hint" id="coverage-note"><strong>* Less complete data.</strong> ${note}</footer>`;
+  const marked = html.slice(0, end) + footer + sidebar.replace(inline, '');
+  return Buffer.from(marked.replace('</h1>', '<sup><a href="#coverage-note" aria-label="Less complete data">*</a></sup></h1>'));
+}
+
+/** Stage verified atlas files and format the map notes in the fresh Astro output. */
+export async function stageAtlas({ root, files, areas }) {
   const destination = resolve(root, 'dist/study-areas');
   const info = await lstat(destination).catch((error) => {
     if (error.code === 'ENOENT') return null;
@@ -141,7 +159,9 @@ export async function stageAtlas({ root, files }) {
   });
   if (info) fail('dist/study-areas already exists; refusing to overwrite built output');
   await mkdir(destination, { recursive: true });
+  const notes = new Map(areas.filter(area => area.footnote.trim()).map(area => [area.id + '.html', area]));
   for (const [name, bytes] of files) {
-    await writeFile(join(destination, name), bytes, { flag: 'wx' });
+    const area = notes.get(name);
+    await writeFile(join(destination, name), area ? withMapFootnote(bytes, area) : bytes, { flag: 'wx' });
   }
 }

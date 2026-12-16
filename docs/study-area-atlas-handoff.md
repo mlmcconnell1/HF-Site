@@ -11,7 +11,9 @@ The input directory must contain exactly:
 - `atlas.js` and `atlas.css`
 - `manifest.json`
 
-HHP-Lab supplies manifest version 2 with `area_count`, `annual_sample_count`, `count_window_years` and an `areas` array. The current release maps 108 areas, of which 98 contributed annual comparisons. Each entry carries `in_annual_sample`, `observed_unsheltered_years`, `biennial_coverage` and a plain-text `footnote`. Localities displays the supplied note under each affected metro in every applicable state. Update the HHP-Lab release and regenerate the atlas to change notes or data years.
+HHP-Lab supplies manifest version 2 with `area_count`, `annual_sample_count`, `count_window_years` and an `areas` array. The current release maps 108 areas, of which 98 contributed annual comparisons. Each entry carries `in_annual_sample`, `observed_unsheltered_years`, `biennial_coverage` and a plain-text `footnote`. Localities marks every metro with a nonblank footnote with an asterisk under each applicable state. The key reads “Less complete data”. An area can have a gap in recent coverage and still have contributed earlier annual comparisons.
+
+After verifying the handoff, the site moves the supplied explanation from the map sidebar to a footnote below the interactive map. The asterisk in the map title links to that footnote. Sample membership stays in the sidebar. The staged HTML for annotated maps therefore differs from the input hashes. The original handoff stays intact. Update the HHP-Lab release and regenerate the atlas to change notes or data years.
 
 Each entry also includes `area_id`, `area_name`, `anchor_cbsa` and `sha256`. The ID is `augmented-` followed by the five-digit CBSA. The build verifies file bytes against the entry hashes, `index_sha256` and `assets` hashes. It rejects symlinks, extra or missing files, duplicate IDs, inconsistent counts and missing required footnotes. Use relative links within the atlas. Only verified maps and their shared assets are staged. The navigation link appears in the built site.
 

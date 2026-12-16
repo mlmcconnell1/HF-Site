@@ -10,6 +10,7 @@ export function getStaticPaths() {
 
 const areas: AtlasArea[] = JSON.parse(process.env.HF_SITE_ATLAS_AREAS!);
 const states = groupLocalities(areas);
+const hasNotes = areas.some(area => area.footnote.trim());
 ---
 
 <Base title="Localities by state | HHP-Lab Findings" description="Find your metro area and compare its official boundaries with the local homelessness reporting areas used in the study.">
@@ -35,16 +36,15 @@ const states = groupLocalities(areas);
         </div>
         <ul>
           {state.areas.map(area => (
-            <li><a href={'/study-areas/' + area.id + '.html'}>
-              <span>{area.name}
-                {!area.inSample && <small>Outside annual sample</small>}
-                {area.footnote && <small>{area.footnote}</small>}
-              </span><span aria-hidden="true">→</span>
+            <li><a href={'/study-areas/' + area.id + '.html'} aria-describedby={area.footnote.trim() ? 'coverage-key' : undefined}>
+              <span>{area.name}{area.footnote.trim() && <sup aria-hidden="true">*</sup>}</span>
+              <span aria-hidden="true">→</span>
             </a></li>
           ))}
         </ul>
       </section>
     ))}
+    {hasNotes && <p id="coverage-key"><strong aria-hidden="true">*</strong> Less complete data</p>}
   </article>
 </Base>
 
@@ -64,6 +64,8 @@ const states = groupLocalities(areas);
   .state-heading a { font-size: .9rem; }
   ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,23rem),1fr)); gap: .6rem 1rem; margin: 1rem 0 0; padding: 0; }
   li a { display: flex; justify-content: space-between; gap: .8rem; height: 100%; padding: .85rem 1rem; background: white; color: #195291; font-weight: 600; }
-  li small { display: block; margin-top: .35rem; color: #3d4c4a; font-weight: 400; line-height: 1.45; }
+  sup, #coverage-key strong { color: #874110; font-size: 1.2em; font-weight: 700; line-height: 0; }
+  sup { margin-left: .12em; vertical-align: .12em; }
+  #coverage-key { border-top: 1px solid var(--rule-dark); margin: 0; padding-top: 1rem; }
   li a:hover { background: #e2ebf6; }
 </style>
