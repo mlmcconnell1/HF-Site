@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { verifyAtlas } from '../scripts/lib/atlas-assets.mjs';
 import { groupLocalities } from '../src/lib/localities.ts';
 
-const AREA_COUNT = 98;
+const AREA_COUNT = 108;
 
 test('localities sort by state and metro and share one map across state lines', () => {
   const washington = { id:'augmented-47900', name:'Washington-Arlington-Alexandria, DC-VA-MD-WV' };
@@ -38,10 +38,13 @@ async function createAtlas() {
     const filename = `${areaId}.html`;
     const bytes = Buffer.from(`<!doctype html><a href="index.html">Atlas</a><h1 id="area">Area ${number}</h1>`);
     await writeFile(join(directory, filename), bytes);
-    areas.push({ area_id: areaId, area_name: `Area ${number}`, anchor_cbsa: cbsa, sha256: sha256(bytes) });
+    areas.push({ area_id: areaId, area_name: `Area ${number}`, anchor_cbsa: cbsa, sha256: sha256(bytes),
+      in_annual_sample: number !== 1, biennial_coverage: number === 1, footnote: number === 1 ? 'Release note' : '' });
   }
   const manifest = {
-    schema_version: 1,
+    schema_version: 2,
+    area_count: AREA_COUNT,
+    annual_sample_count: AREA_COUNT - 1,
     areas,
     index_sha256: sha256(index),
     assets: { 'atlas.js': sha256(js), 'atlas.css': sha256(css) },
@@ -50,16 +53,26 @@ async function createAtlas() {
   return { directory, manifest };
 }
 
-test('verifies exactly 98 hashed atlas pages and the two declared runtime assets', async () => {
+test('verifies all manifest pages and forwards producer notes to the directory', async () => {
   const { directory } = await createAtlas();
   const { files, areas } = await verifyAtlas(directory);
   assert.equal(areas.length, AREA_COUNT);
-  assert.deepEqual(areas[0], { id: 'augmented-89987', name: 'Area 1' });
+  assert.deepEqual(areas[0], { id: 'augmented-89987', name: 'Area 1', inSample: false, footnote: 'Release note' });
   assert.equal(files.size, AREA_COUNT + 3);
   assert.ok(files.has('index.html'));
   assert.ok(files.has('atlas.js'));
   assert.ok(files.has('atlas.css'));
   assert.ok(files.has('augmented-88726.html'));
+});
+
+test('rejects incomplete sample metadata', async () => {
+  const { directory, manifest } = await createAtlas();
+  manifest.areas[0].footnote = '';
+  await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest));
+  await assert.rejects(verifyAtlas(directory), /missing footnote/);
+  manifest.area_count++;
+  await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest));
+  await assert.rejects(verifyAtlas(directory), /area_count/);
 });
 
 test('rejects a bad file digest, unexpected files, and non-relative page links', async () => {

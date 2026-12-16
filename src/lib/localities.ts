@@ -12,7 +12,7 @@ const stateNames: Record<string, string> = {
   VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
 };
 
-export type AtlasArea = { id: string; name: string };
+export type AtlasArea = { id: string; name: string; inSample: boolean; footnote: string };
 
 // The atlas names the Census metro. Its state suffix can contain several codes.
 export function groupLocalities(areas: AtlasArea[]) {

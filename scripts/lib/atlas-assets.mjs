@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-const AREA_COUNT = 98;
 const digestPattern = /^[a-f0-9]{64}$/;
 
 function fail(message) {
@@ -62,8 +61,12 @@ export async function verifyAtlas(directory) {
   } catch (error) {
     fail(`manifest.json is invalid JSON: ${error.message}`);
   }
-  if (!manifest || manifest.schema_version !== 1 || !Array.isArray(manifest.areas) || manifest.areas.length !== AREA_COUNT) {
-    fail(`manifest.json must contain schema_version: 1 and exactly ${AREA_COUNT} areas`);
+  if (!manifest || manifest.schema_version !== 2 || !Array.isArray(manifest.areas)
+      || !manifest.areas.length || manifest.areas.length !== manifest.area_count) {
+    fail('Expected a version 2 atlas with a nonempty areas array matching area_count');
+  }
+  if (manifest.areas.filter(area => area?.in_annual_sample === true).length !== manifest.annual_sample_count) {
+    fail('Atlas membership disagrees with annual_sample_count');
   }
   if (!digestPattern.test(manifest.index_sha256 ?? '')) fail('manifest.json index_sha256 must be a lowercase SHA-256 digest');
   if (!manifest.assets || Array.isArray(manifest.assets) || typeof manifest.assets !== 'object'
@@ -82,6 +85,11 @@ export async function verifyAtlas(directory) {
     if (anchorCbsas.has(area.anchor_cbsa)) fail(`manifest.json contains duplicate anchor_cbsa ${area.anchor_cbsa}`);
     anchorCbsas.add(area.anchor_cbsa);
     if (typeof area.area_name !== 'string' || !area.area_name.trim()) fail(`areas[${index}].area_name must be a non-empty string`);
+    if (typeof area.in_annual_sample !== 'boolean' || typeof area.footnote !== 'string'
+        || typeof area.biennial_coverage !== 'boolean'
+        || ((!area.in_annual_sample || area.biennial_coverage) && !area.footnote.trim())) {
+      fail(`Invalid sample metadata or missing footnote for ${area.area_id}`);
+    }
     areaNames.push(`${area.area_id}.html`);
   }
   const names = (await readdir(source)).sort();
@@ -89,7 +97,7 @@ export async function verifyAtlas(directory) {
   if (JSON.stringify(names) !== JSON.stringify(expectedNames)) {
     const extras = names.filter((name) => !expectedNames.includes(name));
     const missing = expectedNames.filter((name) => !names.includes(name));
-    fail(`expected index.html, manifest.json, atlas.js, atlas.css, and exactly ${AREA_COUNT} manifest-listed augmented-NNNNN.html files${extras.length ? `; unexpected: ${extras.join(', ')}` : ''}${missing.length ? `; missing: ${missing.join(', ')}` : ''}`);
+    fail(`expected index.html, manifest.json, atlas.js, atlas.css, and exactly ${manifest.area_count} manifest-listed augmented-NNNNN.html files${extras.length ? `; unexpected: ${extras.join(', ')}` : ''}${missing.length ? `; missing: ${missing.join(', ')}` : ''}`);
   }
 
   const files = new Map();
@@ -118,7 +126,9 @@ export async function verifyAtlas(directory) {
   const allowedFiles = new Set(files.keys());
   for (const [name, bytes] of files) validateLinks(name, bytes, allowedFiles);
   // Use the same verified snapshot for navigation and the staged map files.
-  const areas = manifest.areas.map(({ area_id, area_name }) => ({ id: area_id, name: area_name }));
+  const areas = manifest.areas.map(area => ({
+    id: area.area_id, name: area.area_name, inSample: area.in_annual_sample, footnote: area.footnote,
+  }));
   return { files, areas };
 }
 

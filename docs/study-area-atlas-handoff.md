@@ -11,7 +11,9 @@ The input directory must contain exactly:
 - `atlas.js` and `atlas.css`
 - `manifest.json`
 
-The manifest uses `schema_version: 1`, an `areas` array with 98 entries (`area_id`, `area_name`, `anchor_cbsa`, and `sha256`), `index_sha256`, and `assets` containing the SHA-256 digests for `atlas.js` and `atlas.css`. `area_id` must equal `augmented-` plus the five-digit `anchor_cbsa`; each area file is named `${area_id}.html`. Digests are lowercase SHA-256 hex strings over the exact file bytes. HTML links must be relative to the atlas files or point to an in-page fragment/embedded `data:` value. Symlinks, missing files, extra files, duplicate area identifiers, and digest mismatches fail the build. The atlas link appears only after the build verifies this directory; dev output never shows the link. The build stages only this allowlisted set.
+HHP-Lab supplies manifest version 2 with `area_count`, `annual_sample_count`, `count_window_years` and an `areas` array. The current release maps 108 areas, of which 98 contributed annual comparisons. Each entry carries `in_annual_sample`, `observed_unsheltered_years`, `biennial_coverage` and a plain-text `footnote`. Localities displays the supplied note under each affected metro in every applicable state. Update the HHP-Lab release and regenerate the atlas to change notes or data years.
+
+Each entry also includes `area_id`, `area_name`, `anchor_cbsa` and `sha256`. The ID is `augmented-` followed by the five-digit CBSA. The build verifies file bytes against the entry hashes, `index_sha256` and `assets` hashes. It rejects symlinks, extra or missing files, duplicate IDs, inconsistent counts and missing required footnotes. Use relative links within the atlas. Only verified maps and their shared assets are staged. The navigation link appears in the built site.
 
 Treat `atlas.js` as trusted executable code: it runs as a same-origin site script under the site's content security policy. Use only the generated script from a trusted local atlas handoff.
 
