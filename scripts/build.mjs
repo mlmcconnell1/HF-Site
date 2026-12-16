@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { resolveSourceMode } from './source-mode.mjs';
 import { snapshotExternalFindings } from './lib/package-assets.mjs';
+import { stageAtlas, verifyAtlas } from './lib/atlas-assets.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { source, directory, forwardedArgs } = resolveSourceMode({
@@ -15,7 +16,14 @@ if (forwardedArgs.length > 0) {
 }
 
 const env = { ...process.env, FINDINGS_SOURCE: source };
+delete env.HF_SITE_ATLAS_AVAILABLE;
 if (directory) env.FINDINGS_DIR = await snapshotExternalFindings(root, directory);
+const atlasDirectory = process.env.HF_SITE_ATLAS_DIR?.trim();
+if (atlasDirectory && !atlasDirectory.startsWith('/')) {
+  throw new Error('HF_SITE_ATLAS_DIR must be an absolute path to the verified local atlas directory');
+}
+const atlasFiles = atlasDirectory ? await verifyAtlas(atlasDirectory) : null;
+if (atlasFiles) env.HF_SITE_ATLAS_AVAILABLE = '1';
 
 const run = (label, entry, ...args) => {
   const result = spawnSync(process.execPath, [resolve(root, entry), ...args], {
@@ -29,5 +37,6 @@ const run = (label, entry, ...args) => {
 
 if (!directory) run('Package verification hook', 'scripts/verify-packages.mjs');
 run('Astro build', 'node_modules/astro/bin/astro.mjs', 'build');
+if (atlasFiles) await stageAtlas({ root, files: atlasFiles });
 run('Asset sync hook', 'scripts/sync-assets.mjs');
 run('Pagefind indexing', 'node_modules/pagefind/lib/runner/bin.cjs', '--site', 'dist');

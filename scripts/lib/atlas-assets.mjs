@@ -1,0 +1,135 @@
+import { createHash } from 'node:crypto';
+import { lstat, readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+
+const AREA_COUNT = 98;
+const digestPattern = /^[a-f0-9]{64}$/;
+
+function fail(message) {
+  throw new Error(`HF_SITE_ATLAS_DIR: ${message}`);
+}
+
+function digest(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+async function regularFile(directory, name) {
+  const path = join(directory, name);
+  const info = await lstat(path).catch((error) => {
+    if (error.code === 'ENOENT') fail(`missing ${name}`);
+    throw error;
+  });
+  if (!info.isFile() || info.isSymbolicLink()) fail(`${name} must be a regular file`);
+  return path;
+}
+
+function validateLinks(name, bytes, allowedFiles) {
+  let html;
+  try {
+    html = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    fail(`${name} must be UTF-8 HTML`);
+  }
+
+  for (const match of html.matchAll(/\b(?:href|src|poster|data)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))/gi)) {
+    const target = match[1] ?? match[2] ?? match[3] ?? '';
+    if (!target || target.startsWith('#') || target.startsWith('data:')) continue;
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/)/i.test(target)) fail(`${name} contains a non-relative link: ${target}`);
+    let pathname;
+    try {
+      pathname = decodeURIComponent(target.split(/[?#]/, 1)[0]);
+    } catch {
+      fail(`${name} contains a malformed link: ${target}`);
+    }
+    if (!pathname || pathname.split('/').some((part) => part === '.' || part === '..' || part === '')) fail(`${name} contains an unsafe relative link: ${target}`);
+    if (!allowedFiles.has(pathname)) fail(`${name} references a file outside the atlas: ${target}`);
+  }
+}
+
+/** Read and verify the exact, self-contained atlas handoff before a site build. */
+export async function verifyAtlas(directory) {
+  const source = resolve(directory);
+  const sourceInfo = await lstat(source).catch((error) => {
+    if (error.code === 'ENOENT') fail(`directory does not exist: ${source}`);
+    throw error;
+  });
+  if (!sourceInfo.isDirectory() || sourceInfo.isSymbolicLink()) fail('must be a real directory');
+
+  const manifestPath = await regularFile(source, 'manifest.json');
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  } catch (error) {
+    fail(`manifest.json is invalid JSON: ${error.message}`);
+  }
+  if (!manifest || manifest.schema_version !== 1 || !Array.isArray(manifest.areas) || manifest.areas.length !== AREA_COUNT) {
+    fail(`manifest.json must contain schema_version: 1 and exactly ${AREA_COUNT} areas`);
+  }
+  if (!digestPattern.test(manifest.index_sha256 ?? '')) fail('manifest.json index_sha256 must be a lowercase SHA-256 digest');
+  if (!manifest.assets || Array.isArray(manifest.assets) || typeof manifest.assets !== 'object'
+      || JSON.stringify(Object.keys(manifest.assets).sort()) !== JSON.stringify(['atlas.css', 'atlas.js'])) {
+    fail('manifest.json assets must contain exactly atlas.js and atlas.css');
+  }
+  const areaNames = [];
+  const areaIds = new Set();
+  const anchorCbsas = new Set();
+  for (const [index, area] of manifest.areas.entries()) {
+    if (!area || typeof area.area_id !== 'string' || !/^augmented-\d{5}$/.test(area.area_id)) fail(`areas[${index}].area_id must be augmented- followed by a five-digit CBSA`);
+    if (areaIds.has(area.area_id)) fail(`manifest.json contains duplicate area_id ${area.area_id}`);
+    areaIds.add(area.area_id);
+    if (typeof area.anchor_cbsa !== 'string' || !/^\d{5}$/.test(area.anchor_cbsa)) fail(`areas[${index}].anchor_cbsa must be a five-digit CBSA string`);
+    if (area.area_id !== `augmented-${area.anchor_cbsa}`) fail(`areas[${index}].area_id must match augmented-${area.anchor_cbsa}`);
+    if (anchorCbsas.has(area.anchor_cbsa)) fail(`manifest.json contains duplicate anchor_cbsa ${area.anchor_cbsa}`);
+    anchorCbsas.add(area.anchor_cbsa);
+    if (typeof area.area_name !== 'string' || !area.area_name.trim()) fail(`areas[${index}].area_name must be a non-empty string`);
+    areaNames.push(`${area.area_id}.html`);
+  }
+  const names = (await readdir(source)).sort();
+  const expectedNames = ['index.html', 'manifest.json', 'atlas.js', 'atlas.css', ...areaNames].sort();
+  if (JSON.stringify(names) !== JSON.stringify(expectedNames)) {
+    const extras = names.filter((name) => !expectedNames.includes(name));
+    const missing = expectedNames.filter((name) => !names.includes(name));
+    fail(`expected index.html, manifest.json, atlas.js, atlas.css, and exactly ${AREA_COUNT} manifest-listed augmented-NNNNN.html files${extras.length ? `; unexpected: ${extras.join(', ')}` : ''}${missing.length ? `; missing: ${missing.join(', ')}` : ''}`);
+  }
+
+  const files = new Map();
+  const indexPath = await regularFile(source, 'index.html');
+  const indexBytes = await readFile(indexPath);
+  if (digest(indexBytes) !== manifest.index_sha256) fail('index.html SHA-256 does not match manifest.json index_sha256');
+  files.set('index.html', indexBytes);
+
+  for (const name of ['atlas.js', 'atlas.css']) {
+    if (!digestPattern.test(manifest.assets[name] ?? '')) fail(`manifest.json assets.${name} must be a lowercase SHA-256 digest`);
+    const path = await regularFile(source, name);
+    const bytes = await readFile(path);
+    if (digest(bytes) !== manifest.assets[name]) fail(`${name} SHA-256 does not match manifest.json assets.${name}`);
+    files.set(name, bytes);
+  }
+
+  for (const [index, area] of manifest.areas.entries()) {
+    if (!digestPattern.test(area.sha256 ?? '')) fail(`areas[${index}].sha256 must be a lowercase SHA-256 digest`);
+    const name = `${area.area_id}.html`;
+    const path = await regularFile(source, name);
+    const bytes = await readFile(path);
+    if (digest(bytes) !== area.sha256) fail(`${name} SHA-256 does not match areas[${index}].sha256`);
+    files.set(name, bytes);
+  }
+
+  const allowedFiles = new Set(files.keys());
+  for (const [name, bytes] of files) validateLinks(name, bytes, allowedFiles);
+  return files;
+}
+
+/** Copy only previously verified atlas files into the fresh Astro output. */
+export async function stageAtlas({ root, files }) {
+  const destination = resolve(root, 'dist/study-areas');
+  const info = await lstat(destination).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (info) fail('dist/study-areas already exists; refusing to overwrite built output');
+  await mkdir(destination, { recursive: true });
+  for (const [name, bytes] of files) {
+    await writeFile(join(destination, name), bytes, { flag: 'wx' });
+  }
+}

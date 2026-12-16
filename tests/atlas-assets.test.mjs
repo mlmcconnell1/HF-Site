@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { cp, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { verifyAtlas } from '../scripts/lib/atlas-assets.mjs';
+
+const AREA_COUNT = 98;
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+async function createAtlas() {
+  const directory = await mkdtemp(join(tmpdir(), 'hhp-study-atlas-'));
+  const firstAreaId = 'augmented-89987';
+  const index = Buffer.from(`<!doctype html><a href="${firstAreaId}.html">Area 1</a>`);
+  const js = Buffer.from('document.documentElement.dataset.ready = "true";');
+  const css = Buffer.from('body { color: #111; }');
+  const areas = [];
+  await writeFile(join(directory, 'index.html'), index);
+  await writeFile(join(directory, 'atlas.js'), js);
+  await writeFile(join(directory, 'atlas.css'), css);
+  for (let number = 1; number <= AREA_COUNT; number += 1) {
+    const cbsa = String(90000 - (number * 13));
+    const areaId = `augmented-${cbsa}`;
+    const filename = `${areaId}.html`;
+    const bytes = Buffer.from(`<!doctype html><a href="index.html">Atlas</a><h1 id="area">Area ${number}</h1>`);
+    await writeFile(join(directory, filename), bytes);
+    areas.push({ area_id: areaId, area_name: `Area ${number}`, anchor_cbsa: cbsa, sha256: sha256(bytes) });
+  }
+  const manifest = {
+    schema_version: 1,
+    areas,
+    index_sha256: sha256(index),
+    assets: { 'atlas.js': sha256(js), 'atlas.css': sha256(css) },
+  };
+  await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest));
+  return { directory, manifest };
+}
+
+test('verifies exactly 98 hashed atlas pages and the two declared runtime assets', async () => {
+  const { directory } = await createAtlas();
+  const files = await verifyAtlas(directory);
+  assert.equal(files.size, AREA_COUNT + 3);
+  assert.ok(files.has('index.html'));
+  assert.ok(files.has('atlas.js'));
+  assert.ok(files.has('atlas.css'));
+  assert.ok(files.has('augmented-88726.html'));
+});
+
+test('rejects a bad file digest, unexpected files, and non-relative page links', async () => {
+  const { directory, manifest } = await createAtlas();
+  manifest.areas[0].sha256 = '0'.repeat(64);
+  await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest));
+  await assert.rejects(verifyAtlas(directory), /SHA-256 does not match/);
+
+  const extraDirectory = await mkdtemp(join(tmpdir(), 'hhp-study-atlas-extra-'));
+  const extra = await createAtlas();
+  await cp(extra.directory, extraDirectory, { recursive: true });
+  await writeFile(join(extraDirectory, 'unlisted.txt'), 'not part of the atlas');
+  await assert.rejects(verifyAtlas(extraDirectory), /unexpected: unlisted.txt/);
+
+  const linked = await createAtlas();
+  const index = Buffer.from('<!doctype html><a href="https://example.com/">external</a>');
+  await writeFile(join(linked.directory, 'index.html'), index);
+  linked.manifest.index_sha256 = sha256(index);
+  await writeFile(join(linked.directory, 'manifest.json'), JSON.stringify(linked.manifest));
+  await assert.rejects(verifyAtlas(linked.directory), /non-relative link/);
+});

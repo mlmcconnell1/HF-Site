@@ -10,6 +10,7 @@ interface Props {
 }
 
 const { title, description, slug, source } = Astro.props;
+const atlasAvailable = import.meta.env.PROD && process.env.HF_SITE_ATLAS_AVAILABLE === '1';
 const routeBySlug = {
   'how-to-read': '/how-to-read/',
   'data-and-methods': '/data-and-methods/',
@@ -62,6 +63,13 @@ const requestFormUrl = validIssueRepository
 <Base title={`${title} | HHP-Lab Findings`} description={description}>
   <article class="finding-article" aria-label={title} data-pagefind-body>
     <div class:list={['editorial-copy', { 'methods-copy': slug === 'data-and-methods' }]} set:html={rendered.html} />
+
+    {slug === 'data-and-methods' && atlasAvailable && (
+      <aside class="notice" aria-labelledby="study-atlas-title">
+        <h2 id="study-atlas-title">Metro study atlas</h2>
+        <p>Browse the study’s metro-level maps and area details in the <a href="/study-areas/">study area atlas</a>.</p>
+      </aside>
+    )}
 
     {slug === 'how-to-read' && (
       <figure class="figure-frame">
