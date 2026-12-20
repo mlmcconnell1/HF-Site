@@ -1,0 +1,43 @@
+{
+  "public_evidence_contract_version": 1,
+  "record_type": "finding",
+  "record": {
+    "finding_id": "shelter-beds-same-year.substitution",
+    "publication_slug": "shelter-beds-same-year",
+    "claim": "This synthetic example leaves the direction of the same-year association uncertain.",
+    "run": { "recipe_id": "shelter-capacity-substitution", "run_id": "example-run-2026-01", "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    "claim_address": { "variant_id": "base", "row_ids": ["substitution.base.estimate"] },
+    "data_refs": [{ "artifact_id": "metro-panel-2026-01", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "row_selector": "result_row_id=substitution.base.estimate" }],
+    "method_ref": { "method_id": "shelter-capacity-substitution", "version": "1.2.0", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" },
+    "availability": "partially_available",
+    "backing_note": {
+      "finding": "shelter-beds-same-year.substitution",
+      "note_id": "shelter-beds-same-year",
+      "revision": 2,
+      "path": "backing-notes/shelter-beds-same-year/r2.md",
+      "markdown": "# Evidence note\n\nThis synthetic note records the same-year comparison and its scope.",
+      "sha256": "20fefced261ef35c8817616a70ec0a4c877e8be2d302b59b46b91da4ccfd55f5",
+      "investigations": ["shelter-intervals@1", "shelter-placebo@3"],
+      "investigation_records": [
+        {
+          "id": "shelter-intervals", "revision": 1, "method": "Same-year panel estimate",
+          "software": { "python": "3.12.3" },
+          "replay_inputs": [{ "reference": "data/metro-panel.csv", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }],
+          "results": [{
+            "recipe_id": "shelter-capacity-substitution", "run_id": "example-run-2026-01",
+            "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "finding": "shelter-beds-same-year.substitution", "variant": "base",
+            "table": "results/regression_estimates.parquet", "row_selector": { "result_row_id": "substitution.base.estimate" },
+            "data_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          }]
+        },
+        {
+          "id": "shelter-placebo", "revision": 3, "method": "Placebo timing check",
+          "software": { "python": "3.12.3" },
+          "replay_inputs": [{ "reference": "data/metro-panel.csv", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }],
+          "evidence": [{ "path": "assets/placebo.csv", "permission": "public", "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" }]
+        }
+      ]
+    }
+  }
+}

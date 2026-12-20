@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { runVerification } from '../scripts/lib/package-assets.mjs';
+import { readDesignTrial, runVerification } from '../scripts/lib/package-assets.mjs';
 
 const drafts = [
   {
@@ -60,10 +60,10 @@ async function shelteredStudy(directory) {
 
 export async function studies(directory, shelteredDirectory = process.env.SHELTERED_FINDINGS_DIR ||
   (existsSync('.astro/sheltered-input') ? resolve('.astro/sheltered-input') : null)) {
-  const records = await runVerification({ root: process.cwd(), source: 'content', directory });
+  const records = await readDesignTrial(directory, new Map(drafts.map(({ id, hash }) => [id, hash])));
   const stories = drafts.map(draft => {
     const record = records.find(r => r.slug === draft.id);
-    const bytes = record?.verifiedFiles.get('index.md');
+    const bytes = record?.text;
     if (!bytes || createHash('sha256').update(bytes).digest('hex') !== draft.hash) {
       throw new Error('Design trial requires the reviewed December shelter handoff for ' + draft.id);
     }

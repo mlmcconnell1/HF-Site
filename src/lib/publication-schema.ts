@@ -1,4 +1,5 @@
 import { z } from 'astro/zod';
+import { defaultVerdictSentences } from './verdicts.ts';
 
 // Publication package contract: docs/results-publication-spec.md §4.4 and §8.
 export const publicationStatus = z.enum(['active', 'superseded', 'retracted']);
@@ -115,7 +116,7 @@ const livePublicationSchema = z.object({
   headline_verdict: headlineVerdict,
   base_verdict: publicVerdict,
   robustness_status: z.enum(['robust', 'fragile', 'uninformative', 'incomplete']),
-  headline_text: nonblank,
+  headline_text: nonblank.refine((value) => !defaultVerdictSentences.has(value.trim()), 'must be an authored headline, not a default verdict sentence'),
   status: z.enum(['active', 'superseded']),
   superseded_by: slug.nullable().default(null),
   retraction_note: z.string().nullable().default(null),

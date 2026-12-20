@@ -5,6 +5,15 @@ import { fileURLToPath } from 'node:url';
 import type { Loader } from 'astro/loaders';
 import { resolveFindingsDirectory } from '../../scripts/source-mode.mjs';
 import { findingsIndexSchema, publicationSchema, type FindingsIndex, type Publication } from './publication-schema';
+import { defaultTopicAssignments, resolveTopicMap, type TopicAssignment } from './topic-map';
+
+export { EDITORIAL_TOPIC_ASSIGNMENTS, resolveTopicMap } from './topic-map';
+
+/** Resolve approved editorial topics and related question projections for a selected inventory. */
+export function editorialTopics(entries: readonly { data: Publication }[], assignments?: Readonly<Record<string, TopicAssignment>>) {
+  const inventory = entries.map(({ data }) => data);
+  return resolveTopicMap(inventory, assignments ?? defaultTopicAssignments(inventory));
+}
 
 const indexName = 'findings-index.json';
 

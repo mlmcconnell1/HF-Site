@@ -1,0 +1,13 @@
+{
+  "public_evidence_contract_version": 1,
+  "record_type": "correction",
+  "record": {
+    "correction_id": "shelter-beds-same-year.note-link-correction",
+    "target_record_id": "shelter-beds-same-year.backing-note.v1",
+    "published_at": "2026-12-20T14:00:00Z",
+    "summary": "Corrects the evidence link label in Backing Note version 2; the finding estimate is unchanged.",
+    "corrected_fields": ["backing_note.evidence_links"],
+    "replacement_record_id": "shelter-beds-same-year.backing-note.v2",
+    "note_version": 2
+  }
+}

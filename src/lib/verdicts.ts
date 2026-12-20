@@ -10,6 +10,10 @@ export const verdicts = [
 
 export type VerdictValue = (typeof verdicts)[number]['value'];
 
+export const defaultVerdictSentences: ReadonlySet<string> = new Set(
+  verdicts.flatMap((verdict) => verdict.sentence === null ? [] : [verdict.sentence]),
+);
+
 export function getVerdict(value: string | null | undefined) {
   return verdicts.find((verdict) => verdict.value === value) ?? {
     value: 'unavailable',

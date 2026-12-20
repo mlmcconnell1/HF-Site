@@ -8,6 +8,13 @@ const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const fixtureIndex = JSON.parse(await readFile(resolve(projectRoot, 'fixtures/findings/findings-index.json'), 'utf8'));
 const fixtures = fixtureIndex.findings;
 
+test('finding page separates the verdict badge, default sentence, and authored headline', async ({ page }) => {
+  await page.goto('/findings/fixture-supports/');
+  await expect(page.locator('.finding-verdict')).toContainText('Supports the claim');
+  await expect(page.locator('.finding-verdict-sentence')).toHaveText('The evidence supports this.');
+  await expect(page.locator('.finding-headline')).toHaveText('The synthetic evidence supports this.');
+});
+
 test('homepage cards show only current studies and keep updates separate', async ({ browser }) => {
   const page = await browser.newPage({javaScriptEnabled:false});
   await page.goto('/');

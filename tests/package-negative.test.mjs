@@ -21,6 +21,32 @@ async function scratchPackage(slug = 'fixture-supports') {
   return { root, packageDir: resolve(findings, slug) };
 }
 
+for (const [description, change, reason] of [
+  ['missing decision', (rows, row) => rows.splice(rows.indexOf(row), 1), /exactly one permission decision/],
+  ['duplicate decision', (rows, row) => rows.push(row), /exactly one permission decision/],
+  ['private disposition', (_, row) => { row.strict_disposition = 'included_private'; }, /included permission/],
+  ['no sources', (_, row) => { row.sources = {}; }, /lacks source permissions/],
+  ['unknown terms', (_, _row, terms) => { terms.aggregate = 'unknown'; }, /source synthetic\/example/],
+  ['restricted contributor', (_, row, terms) => { row.sources.second = { ...terms, aggregate: 'restricted' }; }, /source second/],
+  ['unreviewed terms', (_, _row, terms) => { terms.terms_origin = 'default_unknown'; }, /source synthetic\/example/],
+  ['no terms link', (_, _row, terms) => { terms.evidence[0].url = ''; }, /source synthetic\/example/],
+]) {
+  test(`package rejects aggregate with ${description}`, async () => {
+    const { root, packageDir } = await scratchPackage();
+    const file = resolve(packageDir, 'provenance.json');
+    const provenance = JSON.parse(await readFile(file, 'utf8'));
+    const rows = provenance.permission_decisions;
+    const row = rows.find(({ path }) => path === 'results/regression_fit.parquet');
+    change(rows, row, row.sources['synthetic/example']);
+    await writeFile(file, JSON.stringify(provenance));
+    await assert.rejects(runVerification({ root, source: 'fixtures' }), (error) => {
+      assert.match(error.message, /\[fixture-supports\] data\/fixture-supports-fit\.csv from results\/regression_fit\.parquet/);
+      assert.match(error.message, reason);
+      return true;
+    });
+  });
+}
+
 test('a one-byte change to a declared asset fails package verification', async () => {
   const { root, packageDir } = await scratchPackage();
   const csvPath = resolve(packageDir, 'data/fixture-supports-estimates.csv');
@@ -60,6 +86,14 @@ test('malformed frontmatter fails before rendering', async () => {
   const source = await readFile(indexPath, 'utf8');
   await writeFile(indexPath, source.replace('slug: fixture-supports', 'slug: fixture-supports\nslug: duplicate-slug'));
   await assert.rejects(runVerification({ root, source: 'fixtures' }), /invalid YAML frontmatter/i);
+});
+
+test('a default verdict sentence fails package verification with the package slug', async () => {
+  const { root, packageDir } = await scratchPackage();
+  const indexPath = resolve(packageDir, 'index.md');
+  const source = await readFile(indexPath, 'utf8');
+  await writeFile(indexPath, source.replace('The synthetic evidence supports this.', "The data can't settle this."));
+  await assert.rejects(runVerification({ root, source: 'fixtures' }), /fixture-supports.*default verdict sentence/i);
 });
 
 test('a tombstone with an extra result asset fails verification', async () => {

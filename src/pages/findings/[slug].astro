@@ -41,7 +41,7 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('en', { dateStyle: 
 const latestDate = dateLabel(latest.published_at);
 const headline = data.headline_verdict === 'mixed' ? data.base_verdict : data.headline_verdict;
 const verdictLabel = data.headline_verdict ? getVerdict(data.headline_verdict).label : null;
-const sentence = !isRetracted ? (data.headline_text || getVerdict(headline).sentence || getVerdict(data.base_verdict).sentence) : null;
+const verdictSentence = !isRetracted ? getVerdict(headline).sentence : null;
 const changeTime = Date.parse(latest.published_at);
 const now = new Date();
 const noteCutoff = new Date(now);
@@ -98,7 +98,7 @@ const csvArtifacts = !isRetracted ? record.provenance.artifacts.filter((artifact
 for (const warning of rendered?.warnings ?? []) console.warn(warning);
 ---
 
-  <Finding title={data.question} description={sentence ?? data.retraction_note}>
+  <Finding title={data.question} description={data.headline_text ?? data.retraction_note}>
   <article class="finding-page" data-pagefind-body>
     <span class="sr-only" aria-hidden="true" data-pagefind-filter="status">{data.status}</span>
     {data.headline_verdict && <span class="sr-only" aria-hidden="true" data-pagefind-filter="verdict">{data.headline_verdict}</span>}
@@ -115,7 +115,8 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
         <VerdictToken verdict={isRetracted ? 'retracted' : data.headline_verdict} />
         {data.headline_verdict === 'mixed' && <span class="finding-base-verdict"><span>Base verdict</span><VerdictToken verdict={data.base_verdict} /></span>}
       </div>
-      {!isRetracted && sentence && <p class="finding-headline">{sentence}</p>}
+      {!isRetracted && verdictSentence && <p class="finding-verdict-sentence">{verdictSentence}</p>}
+      {!isRetracted && <p class="finding-headline">{data.headline_text}</p>}
       {isRetracted && <p class="tombstone-title">{data.title}</p>}
     </header>
 

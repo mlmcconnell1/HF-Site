@@ -1,0 +1,13 @@
+{
+  "public_evidence_contract_version": 1,
+  "record_type": "unavailable_source",
+  "record": {
+    "source_id": "shelter-beds-same-year.source-inputs",
+    "finding_id": "shelter-beds-same-year.substitution",
+    "description": "One source vintage used for the synthetic panel is not included in the public release.",
+    "reason": "access_restricted",
+    "impact": "replay_blocked",
+    "reported_at": "2026-12-20T12:00:00Z",
+    "public_note": "The released result can be inspected, but a full rebuild from original inputs is unavailable."
+  }
+}

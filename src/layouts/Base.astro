@@ -1,5 +1,6 @@
 ---
 const isFixtureSource = process.env.FINDINGS_SOURCE === 'fixtures';
+const previewRole = process.env.HF_SITE_PREVIEW_ROLE;
 const atlasAvailable = import.meta.env.PROD && process.env.HF_SITE_ATLAS_AVAILABLE === '1';
 const { title = 'HHP-Lab Findings', description = 'Public research findings from HHP-Lab, with evidence and publication details.' } = Astro.props;
 const isExcludedFromSearch = Astro.url.pathname === '/'
@@ -21,9 +22,9 @@ const isExcludedFromSearch = Astro.url.pathname === '/'
   </head>
   <body class:list={{ 'home-page': Astro.url.pathname === '/' }}>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    {isFixtureSource && (
+    {(isFixtureSource || previewRole) && (
       <aside class="preview-notice" aria-label="Preview content notice">
-        <span class="preview-notice__inner">Preview build · Fixture findings are synthetic development and test content.</span>
+        <span class="preview-notice__inner">{previewRole === 'research' ? 'Research draft preview · Draft content for review; not approved for publication.' : previewRole === 'publication' ? 'Publication review preview · Local review only; this build does not authorize upload.' : 'Preview build · Fixture findings are synthetic development and test content.'}</span>
       </aside>
     )}
     <header class="site-header">

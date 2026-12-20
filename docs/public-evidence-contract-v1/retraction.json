@@ -1,0 +1,11 @@
+{
+  "public_evidence_contract_version": 1,
+  "record_type": "retraction",
+  "record": {
+    "retraction_id": "shelter-beds-same-year.retraction",
+    "target_record_id": "shelter-beds-same-year.substitution",
+    "published_at": "2026-12-20T16:00:00Z",
+    "status": "retracted",
+    "public_note": "This finding was withdrawn after a material source integrity issue was identified. The withdrawn estimate and evidence locators are no longer presented."
+  }
+}

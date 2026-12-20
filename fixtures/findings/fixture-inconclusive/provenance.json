@@ -125,10 +125,52 @@
   ],
   "permission_decisions": [
     {
+      "path": "findings.json",
+      "strict_disposition": "included",
+      "parents": [
+        "findings.json"
+      ],
+      "sources": {
+        "synthetic/example": {
+          "row_level": "unknown",
+          "aggregate": "allowed",
+          "terms_origin": "catalog",
+          "evidence": [
+            {
+              "url": "https://example.org/synthetic-source-terms",
+              "reviewed_on": "2026-11-01",
+              "scope": "Synthetic illustration values only; no real source data or findings are included."
+            }
+          ]
+        }
+      }
+    },
+    {
       "path": "results/regression_estimates.parquet",
       "strict_disposition": "included",
       "parents": [
         "results/regression_estimates.parquet"
+      ],
+      "sources": {
+        "synthetic/example": {
+          "row_level": "unknown",
+          "aggregate": "allowed",
+          "terms_origin": "catalog",
+          "evidence": [
+            {
+              "url": "https://example.org/synthetic-source-terms",
+              "reviewed_on": "2026-11-01",
+              "scope": "Synthetic illustration values only; no real source data or findings are included."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "results/regression_fit.parquet",
+      "strict_disposition": "included",
+      "parents": [
+        "results/regression_fit.parquet"
       ],
       "sources": {
         "synthetic/example": {

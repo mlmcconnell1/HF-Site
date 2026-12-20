@@ -37,11 +37,28 @@ HF-Publish staging and layout changes here. Review the frozen production
 build before authorizing the exact upload. A successful deployment and
 live checks supply the receipt for HF-Publish to update `current.json`.
 
-**Implementation status.** The commands below currently review one input
-at a time in the default workspace. The port alone identifies no approval
-or content source. For now, use separate build directories or finish one
-review before starting another. The Cloudflare preview Worker is an
-external deployment. Keep private research on loopback.
+Start each role with its explicit, completed input directory. Each command
+builds in a separate state tree under `~/HHP-Output/HF-Site-previews/` and
+serves only on loopback. Set `HF_SITE_PREVIEW_STATE` to choose another state
+root. A failed refresh leaves that role's last successful preview in place.
+
+```sh
+export PATH="$HOME/.local/share/hf-site/bin:$PATH"
+node scripts/isolated-preview.mjs research "$HOME/HHP-Output/research-preview/current"
+node scripts/isolated-preview.mjs publication "$PLAN_JSON"
+```
+
+Run the commands in separate terminals. Research input must be an HF-Analysis
+preview snapshot with `collection.json` and `site-findings/`. Publication
+input can be the complete HF-Publish plan file saved with `--plan-out`
+(set `PLAN_JSON` to its path) or the promoted release directory containing
+`release-manifest.json`, `site-findings/` and `evidence/`. Regenerate the
+plan after staging wording changes. The server checks for a new plan,
+collection or release manifest each second. A successful build replaces
+the active version. On failure the terminal reports the retained version
+and the reason. Fix the inputs and generate a new marker to retry.
+Local review grants no upload authority. The Cloudflare preview Worker is
+an external deployment.
 
 See [preview isolation and production review](docs/findings-site-spec.md#preview-isolation-and-production-review)
 for the implementation requirements and tracking issues.

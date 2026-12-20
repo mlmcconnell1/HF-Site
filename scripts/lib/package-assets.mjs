@@ -8,6 +8,7 @@ import { visit } from 'unist-util-visit';
 import { SaxesParser } from 'saxes';
 import { parseAllDocuments } from 'yaml';
 import { resolveFindingsDirectory } from '../source-mode.mjs';
+import { defaultVerdictSentences } from '../../src/lib/verdicts.ts';
 
 const digestPattern = /^[a-f0-9]{64}$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -212,6 +213,38 @@ function parseFrontmatter(text, slug) {
   return { values, body: text.slice(match[0].length), citedFindingIds };
 }
 
+function reviewedTerms(evidence) {
+  if (typeof evidence?.scope !== 'string' || !evidence.scope.trim()) return false;
+  const date = evidence.reviewed_on;
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) return false;
+  if (typeof evidence.url !== 'string' || /\s/.test(evidence.url) || !URL.canParse(evidence.url)) return false;
+  const url = new URL(evidence.url);
+  return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password;
+}
+
+// HHP-Lab publish._permission_decision keys aggregate exports by their input table.
+function verifyArtifactTerms(slug, artifact, decisions) {
+  const label = `${artifact.path} from ${artifact.source_table}`;
+  const matches = decisions.filter((decision) => decision?.path === artifact.source_table);
+  if (matches.length !== 1) fail(slug, `${label} requires exactly one permission decision`);
+  const [decision] = matches;
+  if (decision.strict_disposition !== 'included' || !Array.isArray(decision.parents)
+    || !decision.parents.length || decision.parents.some((parent) => typeof parent !== 'string' || !parent.trim())) {
+    fail(slug, `${label} lacks an included permission decision with parent paths`);
+  }
+  const { sources } = decision;
+  if (!sources || typeof sources !== 'object' || Array.isArray(sources) || !Object.keys(sources).length) {
+    fail(slug, `${label} lacks source permissions`);
+  }
+  for (const [source, terms] of Object.entries(sources)) {
+    if (!source.trim() || terms?.aggregate !== 'allowed' || !['registry', 'catalog'].includes(terms.terms_origin)
+      || !Array.isArray(terms.evidence) || !terms.evidence.length || !terms.evidence.every(reviewedTerms)) {
+      fail(slug, `${label} lacks reviewed aggregate permission for source ${source || '(unnamed)'}`);
+    }
+  }
+}
+
 function validateProvenance(provenance, slug, actualFiles) {
   if (provenance?.publication_format_version !== 1) fail(slug, 'provenance publication_format_version must equal 1');
   if (!provenance.asset_sha256 || typeof provenance.asset_sha256 !== 'object' || Array.isArray(provenance.asset_sha256)) fail(slug, 'provenance asset_sha256 must be an object');
@@ -288,6 +321,7 @@ function validateProvenance(provenance, slug, actualFiles) {
       svgRecords.push(artifact);
     }
     if (artifact.strict_disposition !== 'included') fail(slug, `artifact ${path} is not declared included`);
+    verifyArtifactTerms(slug, artifact, provenance.permission_decisions);
   }
   for (const artifact of svgRecords) {
     if (!seen.has(artifact.csv_path)) fail(slug, `SVG artifact ${artifact.path} csv_path ${artifact.csv_path} has no matching data artifact record`);
@@ -297,7 +331,7 @@ function validateProvenance(provenance, slug, actualFiles) {
   return { artifacts, svgRecords, declared };
 }
 
-async function verifyPackage(root, directory, slug) {
+async function verifyPackage(root, directory, slug, reviewedDrafts) {
   if (!slugPattern.test(slug)) fail(slug, 'package directory is not a canonical slug');
   const packageRoot = resolve(root, slug);
   await rejectSymlinkAncestors(directory, packageRoot, 'package path', slug);
@@ -311,6 +345,13 @@ async function verifyPackage(root, directory, slug) {
   const indexBytes = await readFile(join(packageRoot, 'index.md'));
   const indexText = new TextDecoder('utf-8', { fatal: true }).decode(indexBytes);
   const { values, body, citedFindingIds } = parseFrontmatter(indexText, slug);
+  if (values.status !== 'retracted' && (typeof values.headline_text !== 'string' || !values.headline_text.trim())) {
+    fail(slug, 'headline_text is required for published findings');
+  }
+  if (values.status !== 'retracted' && defaultVerdictSentences.has(values.headline_text.trim())
+    && reviewedDrafts?.get(slug) !== digest(indexBytes)) {
+    fail(slug, 'headline_text must be authored and may not match a default verdict sentence');
+  }
   const provenanceBytes = await readFile(join(packageRoot, 'provenance.json'));
   let provenance;
   try { provenance = JSON.parse(provenanceBytes.toString('utf8')); } catch (error) { fail(slug, `provenance.json is invalid JSON: ${error.message}`); }
@@ -382,7 +423,7 @@ function validateMarkdown(body, slug, assets, files, frontmatter) {
   }
 }
 
-async function verifyCatalog({ root, source, directory }) {
+async function verifyCatalog({ root, source, directory }, reviewedDrafts = undefined) {
   const repoRoot = resolve(root);
   const sourceRoot = resolveFindingsDirectory(repoRoot, source, directory);
   const external = source === 'content' && directory !== undefined;
@@ -413,7 +454,7 @@ async function verifyCatalog({ root, source, directory }) {
   const unexpected = entries.filter((entry) => !entry.isDirectory() && !['findings-index.json', '.gitkeep'].includes(entry.name));
   if (unexpected.length) throw new Error(`${sourceLabel} contains unexpected file(s): ${unexpected.map((entry) => entry.name).join(', ')}`);
   const packages = [];
-  for (const name of names) packages.push(await verifyPackage(sourceRoot, sourceRoot, name));
+  for (const name of names) packages.push(await verifyPackage(sourceRoot, sourceRoot, name, reviewedDrafts));
   const indexInfo = await lstat(indexPath).catch(() => null);
   if (indexInfo && (!indexInfo.isFile() || indexInfo.isSymbolicLink())) throw new Error(`${indexLabel} must be a regular file`);
   let indexBytes;
@@ -438,6 +479,13 @@ async function verifyCatalog({ root, source, directory }) {
   const stale = indexed.filter((slug) => !actual.includes(slug));
   if (missing.length || stale.length) throw new Error(`${indexLabel} package set mismatch${missing.length ? `; missing entries: ${missing.join(', ')}` : ''}${stale.length ? `; stale entries: ${stale.join(', ')}` : ''}`);
   return { packages, indexBytes };
+}
+
+// The historical design trial supplies its own copy for three hash-pinned texts
+// that predate authored headlines. Never stage their assets for publication.
+export async function readDesignTrial(directory, reviewedDrafts) {
+  const { packages } = await verifyCatalog({ root: process.cwd(), source: 'content', directory }, reviewedDrafts);
+  return packages.map(({ slug, frontmatter, verifiedFiles }) => ({ slug, frontmatter, text: verifiedFiles.get('index.md') }));
 }
 
 /** Return verified package records, including the exact bytes and SVG metadata. */

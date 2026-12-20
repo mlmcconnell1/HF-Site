@@ -402,10 +402,10 @@ function provenance(fixture, assets) {
       { address: `findings.json#finding=${fixture.finding.id}`, raw_value: { verdict: fixture.baseVerdict, compatible_with: fixture.finding.compatible_with } },
     ],
     artifacts: artifactRows(fixture),
-    permission_decisions: [{
-      path: 'results/regression_estimates.parquet',
+    permission_decisions: [...new Set(artifactRows(fixture).map((row) => row.source_table))].sort().map((path) => ({
+      path,
       strict_disposition: 'included',
-      parents: ['results/regression_estimates.parquet'],
+      parents: [path],
       sources: {
         'synthetic/example': {
           row_level: 'unknown',
@@ -414,7 +414,7 @@ function provenance(fixture, assets) {
           evidence: [{ url: 'https://example.org/synthetic-source-terms', reviewed_on: '2026-11-01', scope: 'Synthetic illustration values only; no real source data or findings are included.' }],
         },
       },
-    }],
+    })),
     reproducibility: { status: fixture.reproducibility, reasons: fixture.reproducibility === 'partial' ? ['Synthetic fixture intentionally represents partial reproducibility.'] : [] },
     asset_sha256: Object.fromEntries(paths.map((assetPath) => [assetPath, sha256(assets[assetPath])])),
   };

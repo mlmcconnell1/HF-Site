@@ -69,7 +69,7 @@ question: Does adding shelter capacity reduce unsheltered homelessness?
 headline_verdict: inconclusive
 base_verdict: inconclusive
 robustness_status: uninformative
-headline_text: The data can't settle this.
+headline_text: The synthetic example remains unresolved.
 status: active
 superseded_by: null
 change_note: null

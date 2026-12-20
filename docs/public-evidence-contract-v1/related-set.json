@@ -1,0 +1,13 @@
+{
+  "public_evidence_contract_version": 1,
+  "record_type": "related_set",
+  "record": {
+    "set_id": "shelter-beds-timing-set",
+    "title": "Shelter capacity and unsheltered counts by timing",
+    "published_at": "2026-12-20T12:00:00Z",
+    "members": [
+      { "finding_id": "shelter-beds-same-year.substitution", "relationship": "same_question", "rationale": "Measures change over the same interval as bed changes." },
+      { "finding_id": "shelter-beds-following-year.substitution", "relationship": "different_timing", "rationale": "Measures the following year and shares some source data." }
+    ]
+  }
+}

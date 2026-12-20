@@ -38,3 +38,11 @@ test('invalid verdict fails on its field', async () => {
   assert.equal(result.success, false);
   assert.ok(result.error.issues.some((issue) => issue.path.includes('headline_verdict')));
 });
+
+test('a default verdict sentence is rejected as the authored headline', async () => {
+  const fixture = await validFixture();
+  fixture.headline_text = "The data can't settle this.";
+  const result = publicationSchema.safeParse(fixture);
+  assert.equal(result.success, false);
+  assert.ok(result.error.issues.some((issue) => issue.path.includes('headline_text') && issue.message.includes('authored')));
+});

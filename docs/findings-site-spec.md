@@ -285,8 +285,10 @@ emits a structured boundary.
 
 Rules:
 
-- Use `headline_text` from the package when present. Otherwise fall back
-  to the default sentence. Never compose verdict wording anywhere else.
+- Render the verdict badge and its standard sentence separately from the
+  authored `headline_text`. Every active or superseded package must provide an
+  authored headline. Reject missing values and values that match a default
+  verdict sentence. Never compose verdict wording anywhere else.
 - Verdicts are never told apart by color alone. Each has a distinct icon and
   text label.
 - The palette gives every verdict equal visual weight. No green-for-good,
@@ -570,6 +572,21 @@ Hand-written Markdown in `editorial/`, rendered through the same pipeline.
   and that answers may be negative or inconclusive. Links to a GitHub issue
   form in the site repo (template: question, geography, time period, why it
   matters, contact optional) and gives an email address. No form backend.
+
+### Source permissions for public artifacts
+
+HF-Publish owns redistribution policy in the “Package data” section of
+`PUBLICATION-STANDARD.md`. For each exported CSV and SVG, the verifier
+matches its `source_table` to exactly one `permission_decisions[].path`
+in provenance. The decision must include the table under strict distribution,
+identify its parents and list reviewed sources. Each contributor must allow
+aggregate use and supply catalog or registry evidence with a terms URL,
+review date and scope. These checks cover the publisher's aggregate exports.
+They do not clear raw rows or external downloads.
+
+Release review must separately check `external-sources.json` and bind the
+terms audit to the linked evidence. HHP-Lab's `audited_tables_sha256`
+covers the audited tables. The archive itself requires a separate digest.
 
 ## 18. Phasing
 

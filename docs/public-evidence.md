@@ -119,3 +119,40 @@ even when indexing is discouraged.
 | `.3` | Verified shelter study replays or documented withholding |
 | `.4` | Upload checks tied to approved evidence, including the existing data-tier work |
 | `.5` | Authorized migration and independent off-network verification |
+
+## Shelter evidence inventory decision
+
+**Neither candidate is cleared for redistribution as of December 20, 2026.**
+The three-finding preview matched the reviewed design input byte for byte.
+See the [replay review](shelter-replay-review.md) for the separate two-finding
+preview and its relationship to the three-finding release.
+
+| Candidate | Scope found | Redistribution decision |
+| --- | --- | --- |
+| Three-finding Tailnet shelter preview | All ten assets located, totaling 5,489,651 bytes. Three result archives, two technical archives, three median CSVs, one replay guide and its linked script. | Withhold all ten. Four side CSVs and one Parquet panel in the release-r2 technical archive include ZORI columns. |
+| Sheltered-count candidate (same-year and one-year-lag findings) | Four directly linked publication assets: result bundles, study archive and HTML supplement. The release tree also contains nested result Parquet, sample panels, CSV/HTML tables, source captures, curation and pair-coverage material, verification receipts, and build outputs. | Withhold the four linked files and all nested or derivative contents pending item-level rights clearance. Narrative and supplement links point to loopback/private hosts. |
+
+The review traced the local design-input links into their guides, script,
+supplements and archives. Nested members were inspected where the referenced
+archive was available, including manifests, permission records, recipes,
+CSV/HTML tables, Parquet panels and derived outputs. Existing permission
+metadata applies only to its recorded sources and scope. Owners and terms not
+affirmatively established for an exact file are recorded as unknown and
+restricted. Publicly reachable summaries and figures do not clear underlying
+data. The private inventory records 14 files and 2,094 regular archive
+members. We checked column names in 744 CSV and Parquet tables, including
+the loose median tables. Column names alone cannot establish the lineage
+of every derived value. Item-level ownership and rights review remain open.
+
+For a future replay, retrieve the exact approved release from its recorded
+upstream release directory, verify its recorded SHA-256 values, restore the
+captured recipe/environment and source versions, then run the documented
+replay script and compare the expected outputs in the release manifest.
+This procedure cannot currently be performed by an unauthenticated public
+reader: publication URLs are loopback/private, some source inputs are not
+included as redistributable files, and the available records do not
+demonstrate a complete clean-environment replay for both candidates. The
+existing replay and verification claims are therefore not evidence of
+public retrievability or redistribution permission. HF-Analysis/HHP-Lab
+owners must resolve source terms and provide a cleared file list and
+replayable source set upstream before a public archive can be prepared.

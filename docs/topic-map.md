@@ -1,5 +1,44 @@
 # From public questions to shelter findings
 
+## Mapping contract and ownership
+
+HF-Publish owns each question, answer, material qualification, permanent
+finding slug and URL, publisher tag, and lifecycle record. HF-Site owns the
+small editorial mapping in `src/lib/topic-map.ts`: one primary topic, zero
+or more additional topics, and an ordered list of related finding slugs.
+The mapping never rewrites publisher tags or publication records. A rendered
+related question takes its question and approved short answer from the
+selected HF-Publish inventory and carries that record's limitations as
+qualifications. The default map omits absent slugs. Publication dates and
+sequence numbers have no effect on membership or related order.
+
+The synthetic fixture `tests/fixtures/topic-map.synthetic.json` demonstrates
+outdoor counts, total counts, causation and prior living arrangements. In its
+worked mapping, `beds-outdoors` has the primary topic Shelter and temporary
+housing, the secondary topic Understanding the numbers, and links in this
+editorial order to `beds-total` then `prior-living`. Its answer says the
+outdoor estimate moves down with substantial uncertainty, while its
+qualification says the observational comparison does not establish
+causation. The total-count item separately qualifies that one-night counts
+are not annual prevalence. Each item retains its own question and answer;
+the mapping does not merge claims.
+
+The resolver checks the complete selected inventory before returning mapped
+records. Topic slugs must be in the charter. Explicit mappings reject
+duplicate topics, duplicate targets and self-links. Related links must point to present, active,
+non-private records. Reciprocal links are explicit and independently ordered.
+Superseded records retain their permanent pages and publisher lifecycle link
+to the replacement, but cannot appear as a current topic or related target.
+Retracted records retain their permanent lifecycle notice and are never
+resurfaced as evidence or related questions. Their replacement, if any, is
+mapped by its own slug. Private previews are not linkable. Older records can
+remain in the inventory without an editorial mapping and keep their existing
+URL, tags and lifecycle presentation.
+
+The topics module is site-owned presentation metadata. Approved question,
+answer and qualifications remain HF-Publish content. If they are missing from the
+selected inventory, this resolver produces no substitute copy.
+
 Use the [charter](site-direction.md) for the topic list and editorial
 tests. This map is a local design trial. It does not reclassify the publisher's
 tags or indicate that anything has been released.
