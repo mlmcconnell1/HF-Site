@@ -60,6 +60,14 @@ and the reason. Fix the inputs and generate a new marker to retry.
 Local review grants no upload authority. The Cloudflare preview Worker is
 an external deployment.
 
+The HF-Analysis research marker can also identify a retracted finding with
+an empty evidence list, empty URL list and a pinned prior provenance digest.
+Its page and index must agree on the withdrawal. The package contains only
+the notice and its provenance. The offline `HF-Publish/rehearse.py` exercise
+uses `tests/rehearse-handoff.mjs` to check both roles, build from a verified
+frozen release and simulate receipts. Its outputs stay in a new local
+fixture directory. It never calls Wrangler or verifies a live Worker.
+
 See [preview isolation and production review](docs/findings-site-spec.md#preview-isolation-and-production-review)
 for the implementation requirements and tracking issues.
 

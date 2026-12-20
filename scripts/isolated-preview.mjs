@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { once } from 'node:events';
 import os from 'node:os';
+import { parse } from 'yaml';
 
 export const roles = {
   research: { port: 4321, marker: 'collection.json', label: 'Research draft preview' },
@@ -96,7 +97,26 @@ export async function identifySource(role, input) {
     for (const [name, digest] of Object.entries(inputRecords)) if (expected[`inputs/${name}`] !== digest) throw new Error(`Research input inventory mismatch: ${name}`);
     const referenced = new Set();
     for (const candidate of candidates) {
-      const { bundle } = JSON.parse(await readFile(join(findingsRoot, candidate.slug, 'provenance.json')));
+      const provenance = JSON.parse(await readFile(join(findingsRoot, candidate.slug, 'provenance.json')));
+      const { bundle } = provenance;
+      const entry = index.findings.find(item => item.slug === candidate.slug);
+      if (candidate.status === 'retracted' || entry.status === 'retracted') {
+        const page = await readFile(join(findingsRoot, candidate.slug, 'index.md'), 'utf8');
+        const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(page);
+        const notice = header && parse(header[1]);
+        const prefix = candidate.slug + '/';
+        if (entry.status !== 'retracted' || candidate.status !== 'retracted'
+          || notice?.status !== 'retracted' || notice.slug !== candidate.slug || !notice.retraction_note?.trim()
+          || bundle || provenance.backing_notes?.length || notice.findings?.length
+          || candidate.run_id || candidate.manifest_sha256 || !/^[a-f0-9]{64}$/.test(candidate.prior_provenance_sha256)
+          || !Array.isArray(candidate.urls) || candidate.urls.length
+          || !Array.isArray(candidate.evidence) || candidate.evidence.length
+          || Object.keys(findings).filter(name => name.startsWith(prefix)).length !== 2
+          || provenance.asset_sha256?.['index.md'] !== findings[prefix + 'index.md']) {
+          throw new Error(`Invalid research retraction: ${candidate.slug}`);
+        }
+        continue;
+      }
       if (!bundle || !candidate.run_id || candidate.run_id !== bundle.run_id || !candidate.manifest_sha256
         || candidate.manifest_sha256 !== bundle.manifest_sha256 || !candidate.urls?.includes(bundle.public_url)
         || !Array.isArray(candidate.evidence) || candidate.urls.some(url => !candidate.evidence.includes(marker.routes?.[url]))) {
@@ -161,7 +181,7 @@ function run(command, args, cwd, env) {
   });
 }
 
-export async function buildSnapshot(role, input, stateRoot, repoRoot = resolve(import.meta.dirname, '..')) {
+export async function prepareSnapshot(role, input, stateRoot, repoRoot = resolve(import.meta.dirname, '..')) {
   const source = await identifySource(role, input);
   const roleRoot = resolve(stateRoot, role);
   if (roleRoot.startsWith(repoRoot + sep)) throw new Error('Preview state must be outside the checkout');
@@ -181,6 +201,11 @@ export async function buildSnapshot(role, input, stateRoot, repoRoot = resolve(i
     await cp(from, to, { recursive: true });
     if (JSON.stringify(canonical(await inventory(to))) !== JSON.stringify(canonical(expected))) throw new Error('Input changed during snapshot');
   }
+  return { source, roleRoot, attempt, checkout, target };
+}
+
+export async function buildSnapshot(role, input, stateRoot, repoRoot) {
+  const { source, roleRoot, attempt, checkout, target } = await prepareSnapshot(role, input, stateRoot, repoRoot);
   await run(process.execPath, ['scripts/build.mjs'], checkout, {
     ...process.env, FINDINGS_SOURCE: 'content', FINDINGS_DIR: target, HF_SITE_PREVIEW_ROLE: role,
     PUBLIC_SITE_ORIGIN: `http://127.0.0.1:${roles[role].port}`,

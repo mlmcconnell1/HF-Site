@@ -53,6 +53,35 @@ test('validates complete research and publication inventories and rejects mismat
   }
 });
 
+test('research notices require a pinned prior package and cannot carry the withdrawn bundle', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'hf-retracted-preview-'));
+  const folder = join(root, 'site-findings/sample');
+  await mkdir(folder, { recursive: true });
+  await mkdir(join(root, 'inputs'));
+  await mkdir(join(root, 'evidence'));
+  const page = '---\nslug: sample\nstatus: retracted\nretraction_note: Withdrawn\n---\nWithdrawn\n';
+  const provenance = JSON.stringify({ publication_format_version: 1, asset_sha256: { 'index.md': digest(page) } });
+  const index = JSON.stringify({ publication_format_version: 1, findings: [{ slug: 'sample', status: 'retracted' }] });
+  const files = {
+    'site-findings/findings-index.json': digest(index),
+    'site-findings/sample/index.md': digest(page),
+    'site-findings/sample/provenance.json': digest(provenance),
+  };
+  await writeFile(join(folder, 'index.md'), page);
+  await writeFile(join(folder, 'provenance.json'), provenance);
+  await writeFile(join(root, 'site-findings/findings-index.json'), index);
+  const notice = { slug: 'sample', status: 'retracted', prior_provenance_sha256: digest('prior'), urls: [], evidence: [] };
+  const write = candidate => writeFile(join(root, 'collection.json'),
+    JSON.stringify({ candidates: { 'sample/notice': candidate }, files, routes: {} }));
+  await write(notice);
+  assert.deepEqual((await identifySource('research', root)).routes, {});
+  for (const change of [{ status: 'active' }, { prior_provenance_sha256: '' }, { run_id: 'old' },
+    { urls: ['https://example.org/old'] }, { evidence: ['evidence/old.tar.gz'] }]) {
+    await write({ ...notice, ...change });
+    await assert.rejects(identifySource('research', root), /Invalid research retraction/);
+  }
+});
+
 test('publication refresh retains the last good page until a complete wording update', async t => {
   const input = await makeInput('publication');
   const preview = await serve('publication', input, async (role, root) => {
