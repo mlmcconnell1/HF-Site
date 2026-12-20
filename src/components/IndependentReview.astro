@@ -1,0 +1,43 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { editorialTopics } from '../lib/findings';
+import { independentReviewInstructions } from '../lib/independent-review';
+import { canonicalOrigin } from '../lib/site-routes';
+
+type Props = { finding: CollectionEntry<'findings'>; allFindings: CollectionEntry<'findings'>[] };
+const { finding, allFindings } = Astro.props as Props;
+const related = editorialTopics(allFindings).get(finding.data.slug)?.related ?? [];
+const relatedFindings = related
+  .map(({ slug }) => allFindings.find((entry) => entry.data.slug === slug))
+  .filter((entry): entry is CollectionEntry<'findings'> => Boolean(entry));
+const scopes = [
+  { label: `This finding: ${finding.data.question}`, findings: [finding] },
+  ...(relatedFindings.length > 0 ? [{ label: `Review all ${relatedFindings.length + 1} related findings together`, findings: [finding, ...relatedFindings] }] : []),
+];
+const origin = canonicalOrigin();
+const reviewText = (items: CollectionEntry<'findings'>[]) => independentReviewInstructions(items.map(({ data }) => {
+  const latest = data.history.at(-1)!;
+  return { slug: data.slug, title: data.title, question: data.question, publishedAt: data.published_at.slice(0, 10), runId: latest.run_id ?? 'not listed' };
+}), origin);
+---
+
+<section class="independent-review" aria-labelledby="independent-review-title">
+  <h2 id="independent-review-title">Independent review</h2>
+  <p>Review the published claims using the linked evidence. Choose a scope and copy its instructions manually.</p>
+  {scopes.map((scope, index) => (
+    <details class="independent-review__scope" open={index === 0}>
+      <summary>{scope.label}</summary>
+      <ul>
+        {scope.findings.map((item) => <li><a href={`/findings/${item.data.slug}/evidence.json`}>{item.data.question} — evidence.json</a></li>)}
+      </ul>
+      <label for={`review-instructions-${index}`}>Review instructions</label>
+      <textarea id={`review-instructions-${index}`} readonly rows="12">{reviewText(scope.findings)}</textarea>
+    </details>
+  ))}
+</section>
+
+<style>
+  .independent-review { margin-block: 2rem; padding: 1.25rem; border: 1px solid var(--rule, #bbb); border-radius: .5rem; }
+  .independent-review__scope { margin-block: 1rem; }
+  .independent-review textarea { display: block; box-sizing: border-box; width: 100%; margin-top: .5rem; padding: .75rem; font: inherit; line-height: 1.5; }
+</style>

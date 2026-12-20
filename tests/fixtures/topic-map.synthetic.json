@@ -3,14 +3,16 @@
     { "slug": "beds-outdoors", "question": "When beds increase, what happens to outdoor counts?", "headline_text": "Outdoor counts move down in the same year, with substantial uncertainty.", "limitations": ["The comparison is observational and does not establish causation."], "status": "active", "distribution_status": "full" },
     { "slug": "beds-total", "question": "What happens to total homelessness counts?", "headline_text": "The estimate is inconclusive for total counts.", "limitations": ["One-night counts miss some people and are not annual prevalence."], "status": "active", "distribution_status": "full" },
     { "slug": "prior-living", "question": "What were people's prior living arrangements?", "headline_text": "Prior living arrangements vary across the included reports.", "limitations": ["The reports do not establish why people entered homelessness."], "status": "active", "distribution_status": "full" },
+    { "slug": "shelter-capacity", "question": "Did adding shelter beds cause outdoor counts to fall?", "headline_text": "These comparisons cannot establish a causal effect.", "limitations": ["Capacity can also change in response to earlier rises in outdoor counts."], "status": "active", "distribution_status": "full" },
     { "slug": "older-unmapped", "question": "An older question?", "headline_text": "A retained historical answer.", "limitations": [], "status": "active", "distribution_status": "full" },
     { "slug": "replaced", "question": "An old release?", "headline_text": "Historical answer.", "limitations": [], "status": "superseded", "distribution_status": "full" },
     { "slug": "withdrawn", "question": "A retracted question?", "headline_text": "", "limitations": [], "status": "retracted", "distribution_status": "withheld" },
     { "slug": "preview", "question": "A private preview?", "headline_text": "Private draft.", "limitations": [], "status": "active", "distribution_status": "private" }
   ],
   "assignments": {
-    "beds-outdoors": { "primary": "shelter-and-temporary-housing", "other": ["understanding-the-numbers"], "related": ["beds-total", "prior-living"] },
-    "beds-total": { "primary": "shelter-and-temporary-housing", "related": ["beds-outdoors"] },
-    "prior-living": { "primary": "understanding-the-numbers", "related": ["beds-outdoors"] }
+    "beds-outdoors": { "primary": "shelter-and-temporary-housing", "other": ["understanding-the-numbers"], "related": ["beds-total", "prior-living", "shelter-capacity"] },
+    "beds-total": { "primary": "shelter-and-temporary-housing", "related": ["beds-outdoors", "shelter-capacity"] },
+    "prior-living": { "primary": "understanding-the-numbers", "related": ["beds-outdoors", "shelter-capacity"] },
+    "shelter-capacity": { "primary": "shelter-and-temporary-housing", "other": ["geography-and-migration"], "related": ["beds-outdoors", "beds-total", "prior-living"] }
   }
 }

@@ -9,14 +9,17 @@ import { SaxesParser } from 'saxes';
 import { parseAllDocuments } from 'yaml';
 import { resolveFindingsDirectory } from '../source-mode.mjs';
 import { defaultVerdictSentences } from '../../src/lib/verdicts.ts';
+import { verifiedBackingNoteAssets } from './backing-note-assets.mjs';
 
 const digestPattern = /^[a-f0-9]{64}$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const allowedAssetPath = /^(?:figures\/[A-Za-z0-9][A-Za-z0-9._-]*\.svg|data\/[A-Za-z0-9][A-Za-z0-9._-]*\.csv)$/;
+const allowedBackingNoteAssetPath = /^backing-notes\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/assets\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:csv|svg|png|jpe?g|webp)|\/r[1-9][0-9]*\.(?:md|json))$/i;
 const reservedProvenanceKeys = new Set([
   'publication_format_version', 'bundle', 'publish_tool_version', 'published_at',
   'source_files', 'placeholders', 'result_values', 'artifacts', 'permission_decisions',
   'reproducibility', 'asset_sha256',
+  'backing_notes',
 ]);
 
 function fail(slug, message) {
@@ -287,7 +290,7 @@ function validateProvenance(provenance, slug, actualFiles) {
   const declared = Object.keys(provenance.asset_sha256).sort();
   if (!declared.includes('index.md')) fail(slug, 'asset_sha256 must include index.md');
   for (const path of declared) {
-    if (path !== 'index.md' && !allowedAssetPath.test(path)) fail(slug, `asset_sha256 contains an unsupported artifact path: ${path}`);
+    if (path !== 'index.md' && !allowedAssetPath.test(path) && !allowedBackingNoteAssetPath.test(path)) fail(slug, `asset_sha256 contains an unsupported artifact path: ${path}`);
     if (!digestPattern.test(provenance.asset_sha256[path])) fail(slug, `asset_sha256.${path} must be a lowercase SHA-256 digest`);
   }
   const expected = ['index.md', 'provenance.json', ...declared.filter((path) => path !== 'index.md')].sort();
@@ -296,7 +299,10 @@ function validateProvenance(provenance, slug, actualFiles) {
     const unlisted = actualFiles.files.filter((path) => !expected.includes(path));
     fail(slug, `package file set mismatch${missing.length ? `; missing: ${missing.join(', ')}` : ''}${unlisted.length ? `; unlisted: ${unlisted.join(', ')}` : ''}`);
   }
-  const expectedDirectories = [...new Set(declared.filter((path) => path !== 'index.md').map((path) => path.split('/')[0]))].sort();
+  const expectedDirectories = [...new Set(declared.filter((path) => path !== 'index.md').flatMap((path) => {
+    const parts = path.split('/');
+    return parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/'));
+  }))].sort();
   if (JSON.stringify([...actualFiles.directories].sort()) !== JSON.stringify(expectedDirectories)) {
     const extra = actualFiles.directories.filter((path) => !expectedDirectories.includes(path));
     fail(slug, `package contains undeclared or empty asset directory${extra.length ? `: ${extra.join(', ')}` : ''}`);
@@ -326,7 +332,7 @@ function validateProvenance(provenance, slug, actualFiles) {
   for (const artifact of svgRecords) {
     if (!seen.has(artifact.csv_path)) fail(slug, `SVG artifact ${artifact.path} csv_path ${artifact.csv_path} has no matching data artifact record`);
   }
-  const declaredAssets = declared.filter((path) => path !== 'index.md');
+  const declaredAssets = declared.filter((path) => path !== 'index.md' && !allowedBackingNoteAssetPath.test(path));
   if (!retracted && declaredAssets.some((path) => !seen.has(path))) fail(slug, `asset_sha256 has undeclared artifact(s): ${declaredAssets.filter((path) => !seen.has(path)).join(', ')}`);
   return { artifacts, svgRecords, declared };
 }
@@ -369,6 +375,12 @@ async function verifyPackage(root, directory, slug, reviewedDrafts) {
   for (const artifact of assets.svgRecords) {
     if (!citedFindingIds.includes(artifact.row_filter.finding_id)) fail(slug, `SVG artifact ${artifact.path} references uncited finding ${artifact.row_filter.finding_id}`);
     metadata.set(artifact.path, inspectSvg(verifiedFiles.get(artifact.path), slug, artifact.path));
+  }
+  verifiedBackingNoteAssets({ slug, frontmatter: values, provenance, verifiedFiles });
+  for (const note of provenance.backing_notes ?? []) {
+    for (const path of note.assets ?? []) {
+      if (path.toLowerCase().endsWith('.svg')) inspectSvg(verifiedFiles.get(path), slug, path);
+    }
   }
   validateMarkdown(body, slug, assets, files, values);
   return { slug, directory: packageRoot, provenance, frontmatter: values, svgMetadata: metadata, provenanceDigest: digest(provenanceBytes), verifiedFiles };
@@ -536,7 +548,8 @@ export async function stageVerifiedAssets({ root, packages }) {
     const targetDir = join(destinationRoot, item.slug);
     await rejectSymlinkAncestors(repoRoot, targetDir, 'staged package path', item.slug);
     await mkdir(targetDir, { recursive: true });
-    const sourcePaths = ['provenance.json', ...Object.keys(item.provenance.asset_sha256).filter((path) => path !== 'index.md')];
+    const sourcePaths = ['provenance.json', ...Object.keys(item.provenance.asset_sha256)
+      .filter((path) => path !== 'index.md' && !allowedBackingNoteAssetPath.test(path))];
     for (const sourcePath of sourcePaths) {
       const targetFile = join(targetDir, sourcePath);
       const targetParent = dirname(targetFile);
@@ -552,6 +565,19 @@ export async function stageVerifiedAssets({ root, packages }) {
         await writeFile(targetFile, bytes, { flag: 'wx' });
       } catch (error) {
         if (error.code === 'EEXIST') fail(item.slug, `refusing to overwrite an existing dist asset: ${sourcePath}`);
+        throw error;
+      }
+    }
+    for (const asset of verifiedBackingNoteAssets(item)) {
+      const targetFile = join(targetDir, asset.path);
+      const targetParent = dirname(targetFile);
+      await rejectSymlinkAncestors(repoRoot, targetParent, 'staged backing note asset path', item.slug);
+      await mkdir(targetParent, { recursive: true });
+      await rejectSymlinkAncestors(repoRoot, targetParent, 'staged backing note asset path', item.slug);
+      try {
+        await writeFile(targetFile, asset.bytes, { flag: 'wx' });
+      } catch (error) {
+        if (error.code === 'EEXIST') fail(item.slug, `refusing to overwrite an existing dist backing note asset: ${asset.path}`);
         throw error;
       }
     }

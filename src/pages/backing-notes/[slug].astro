@@ -1,0 +1,109 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { activePublicBackingNotes, renderBackingNote, type BackingNoteRecord } from '../../lib/backing-notes';
+// @ts-ignore The package verifier is a build-time ESM helper shared with the asset hooks.
+import { runVerification } from '../../../scripts/lib/package-assets.mjs';
+
+type FindingEntry = CollectionEntry<'findings'>;
+type PackageRecord = Awaited<ReturnType<typeof runVerification>>[number];
+
+export async function getStaticPaths() {
+  const source = process.env.FINDINGS_SOURCE === 'fixtures' ? 'fixtures' : 'content';
+  const findings = await getCollection('findings');
+  const packages = new Map((await runVerification({
+    root: process.cwd(), source, directory: process.env.FINDINGS_DIR,
+  })).map((record: PackageRecord) => [record.slug, record]));
+  return findings.flatMap((finding) => {
+    const record = packages.get(finding.data.slug);
+    if (!record || finding.data.status !== 'active' || finding.data.distribution_status === 'private') return [];
+    const notes = activePublicBackingNotes(record.provenance.backing_notes, finding.data.status, finding.data.distribution_status);
+    return notes.length ? [{ params: { slug: finding.data.slug }, props: { finding, record, notes } }] : [];
+  });
+}
+
+const { finding, record, notes } = Astro.props as {
+  finding: FindingEntry;
+  record: PackageRecord;
+  notes: BackingNoteRecord[];
+};
+const data = finding.data;
+if (data.status !== 'active' || data.distribution_status === 'private') throw new Error('Backing notes require an active public finding.');
+const claims = new Map(data.findings.map(item => [item.id, item.claim]));
+const renderedNotes = await Promise.all(notes.map(async (note, noteIndex) => ({
+  note,
+  rendered: await renderBackingNote(data.slug, note, record.verifiedFiles, String(noteIndex)),
+  noteIndex,
+})));
+---
+
+<Base title={`Backing notes: ${data.question} | HHP-Lab Findings`} description={`Versioned investigation notes supporting ${data.question}`}>
+  <article class="finding-article backing-notes-page" data-pagefind-body>
+    <p class="eyebrow">Backing notes · verified publication record</p>
+    <h1>Backing notes for {data.question}</h1>
+    <p><a href={`/findings/${data.slug}/`}>Return to the finding</a></p>
+    <p>Use these notes to check the claims against the evidence for this release. <a href={`/findings/${data.slug}/evidence.json`}>View the evidence record (JSON)</a></p>
+
+    <nav aria-label="Backing note contents">
+      <h2>Contents</h2>
+      <ol>{renderedNotes.map(({ note, rendered }) => <li>
+        <a href={`#note-${note.note_id}-${note.revision}`}>{note.note_id}, revision {note.revision}</a>
+        <ul>{rendered.investigations.map(({id, revision}) => <li><a href={`#investigation-${note.note_id}-r${note.revision}-${id}-r${revision}`}>{id}, revision {revision}</a></li>)}</ul>
+      </li>)}</ol>
+    </nav>
+
+    {renderedNotes.map(({ note, rendered, noteIndex }) => (
+      <section class="backing-note" id={`note-${note.note_id}-${note.revision}`} aria-labelledby={`heading-${note.note_id}-${note.revision}-${noteIndex}`}>
+        <h2 id={`heading-${note.note_id}-${note.revision}-${noteIndex}`}>{note.note_id} · revision {note.revision}</h2>
+        <p><strong>Claim under review</strong> · {claims.get(note.finding)} (<code>{note.finding}</code>)</p>
+        <div class="editorial-copy" set:html={rendered.html} />
+        <section aria-labelledby={`investigations-${noteIndex}`}>
+          <h3 id={`investigations-${noteIndex}`}>Pinned investigation records</h3>
+          {rendered.investigations.map((investigation) => (
+            <section class="investigation-record" id={`investigation-${note.note_id}-r${note.revision}-${investigation.id}-r${investigation.revision}`}>
+              <h4>{investigation.id}@{investigation.revision}</h4>
+              <p><strong>Method:</strong> {investigation.method}</p>
+              <h5>Software</h5>
+              <dl>{Object.entries(investigation.software).map(([name, version]) => <><dt>{name}</dt><dd>{version}</dd></>)}</dl>
+              <h5>Replay inputs</h5>
+              <ul>{investigation.replay_inputs.map((input) => <li><code>{input.reference}</code> · SHA-256 <code>{input.sha256}</code></li>)}</ul>
+              {investigation.results.length > 0 && <>
+                <h5>Pinned result rows</h5>
+                <div class="table-scroll"><table><thead><tr><th scope="col">Field</th><th scope="col">Pinned value</th></tr></thead><tbody>
+                  {investigation.results.map((result) => <>
+                    {Object.entries(result).filter(([key]) => key !== 'row_selector').map(([key, value]) => <tr><th scope="row">{key}</th><td><code>{JSON.stringify(value)}</code></td></tr>)}
+                    {Object.entries(result.row_selector ?? {}).map(([key, value]) => <tr><th scope="row">Selector · {key}</th><td><code>{JSON.stringify(value)}</code></td></tr>)}
+                  </>)}
+                </tbody></table></div>
+              </>}
+            </section>
+          ))}
+        </section>
+        <h3>Public attachments</h3>
+        <ul>{rendered.attachments.map((asset) => <li><a href={asset.url}>{asset.name}</a></li>)}</ul>
+      </section>
+    ))}
+    <section class="backing-note-history" aria-labelledby="backing-note-history-title">
+      <h2 id="backing-note-history-title">Publication history</h2>
+      <ol>{data.history.map((event, index) => <li id={`publication-history-${index}`}><time datetime={event.published_at}>{new Date(event.published_at).toLocaleDateString('en', { dateStyle: 'long', timeZone: 'UTC' })}</time> · {event.status} · {event.headline_verdict ?? 'No public verdict'}{event.change_note && <p>{event.change_note}</p>}</li>)}</ol>
+    </section>
+  </article>
+</Base>
+
+<style>
+  .backing-notes-page { max-width: 76rem; overflow-wrap: anywhere; }
+  .backing-notes-page :global(code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .editorial-copy :global(table) { width: 100%; border-collapse: collapse; }
+  .editorial-copy :global(:is(th, td)) { padding: .4rem; border: 1px solid var(--rule); }
+  .backing-note, .investigation-record, .backing-note-history { margin-block: 2rem; }
+  .investigation-record { border-inline-start: 3px solid var(--color-border, #b8b4aa); padding-inline-start: 1rem; }
+  .table-scroll { max-width: 100%; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #aaa; padding: .5rem; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+  dl { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr; gap: .25rem .75rem; }
+  dt { font-weight: 700; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .editorial-copy :global(img) { display: block; max-width: 100%; height: auto; }
+  @media (max-width: 42rem) { dl { grid-template-columns: 1fr; } }
+  @media print { .backing-notes-page { max-width: none; } a { color: inherit; text-decoration: none; } .table-scroll { overflow: visible; } }
+</style>

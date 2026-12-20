@@ -22,7 +22,7 @@
     "check:links": "python3 scripts/check-internal-links.py dist",
     "check:source-build": "node scripts/check-source-build.mjs",
     "test:ci": "playwright test --config tests/playwright.config.mjs",
-    "test:negative": "node --test tests/package-negative.test.mjs tests/schema-negative.test.mjs tests/content-pr-guard.test.mjs tests/internal-link-negative.test.mjs tests/local-handoff.test.mjs tests/pages.test.mjs tests/atlas-assets.test.mjs tests/isolated-preview.test.mjs tests/topic-map.test.mjs tests/public-evidence-contract.test.mjs"
+    "test:negative": "node --test tests/package-negative.test.mjs tests/schema-negative.test.mjs tests/content-pr-guard.test.mjs tests/internal-link-negative.test.mjs tests/local-handoff.test.mjs tests/pages.test.mjs tests/atlas-assets.test.mjs tests/isolated-preview.test.mjs tests/topic-map.test.mjs tests/public-evidence-contract.test.mjs tests/backing-note-assets.test.mjs tests/backing-notes.test.mjs tests/editorial-topics.test.mjs tests/independent-review.test.mjs tests/site-evidence-discovery.test.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HF-Site evidence discovery v1",
+  "oneOf": [{ "$ref": "#/$defs/portfolio" }, { "$ref": "#/$defs/record" }],
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "optional": { "type": ["string", "null"] },
+    "status": { "enum": ["active", "superseded", "retracted"] },
+    "portfolio": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "records"],
+      "properties": { "schema_version": { "const": 1 }, "records": { "type": "array", "items": { "$ref": "#/$defs/record" } } }
+    },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["published_at", "status", "verdict", "run_id", "manifest_sha256", "change_note"],
+      "properties": {
+        "published_at": { "type": "string", "format": "date-time" }, "status": { "$ref": "#/$defs/status" },
+        "verdict": { "$ref": "#/$defs/optional" }, "run_id": { "$ref": "#/$defs/optional" },
+        "manifest_sha256": { "oneOf": [{ "$ref": "#/$defs/hash" }, { "type": "null" }] },
+        "change_note": { "$ref": "#/$defs/optional" }
+      }
+    },
+    "note": {
+      "type": "object", "additionalProperties": false, "required": ["finding", "note_id", "revision", "url"],
+      "properties": {
+        "finding": { "type": "string" }, "note_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "revision": { "type": "integer", "minimum": 1 }, "url": { "type": "string", "pattern": "^/backing-notes/[a-z0-9-]+/$" }
+      }
+    },
+    "claim": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "claim", "verdict", "compatible_with", "variants", "evidence"],
+      "properties": {
+        "id": { "type": "string" }, "claim": { "type": "string" }, "verdict": { "type": "string" },
+        "compatible_with": { "type": ["array", "null"], "items": { "type": "number" } },
+        "variants": { "type": "array", "items": { "type": "object" } },
+        "evidence": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["figure", "data"],
+          "properties": {
+            "figure": { "$ref": "#/$defs/asset" },
+            "data": { "$ref": "#/$defs/asset", "required": ["selector", "source_table"] }
+          }
+        } }
+      }
+    },
+    "asset": {
+      "type": "object", "additionalProperties": false, "required": ["url", "sha256"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^/findings/[a-z0-9-]+/(figures|data)/" },
+        "sha256": { "$ref": "#/$defs/hash" }, "selector": { "type": "object" }, "source_table": { "type": "string" }
+      }
+    },
+    "record": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "slug", "title", "question", "status", "verdict", "headline", "limitations", "published_at", "canonical_url", "evidence_url", "retraction_note", "revision", "history", "supersedes", "superseded_by", "topics", "related", "claims", "backing_notes", "evidence"],
+      "properties": {
+        "schema_version": { "const": 1 }, "slug": { "type": "string" }, "title": { "type": "string" },
+        "question": { "type": "string" }, "status": { "$ref": "#/$defs/status" },
+        "verdict": { "$ref": "#/$defs/optional" }, "headline": { "$ref": "#/$defs/optional" },
+        "limitations": { "$ref": "#/$defs/strings" }, "published_at": { "type": "string", "format": "date-time" },
+        "canonical_url": { "type": "string", "pattern": "^/findings/[a-z0-9-]+/$" },
+        "evidence_url": { "type": "string", "pattern": "^/findings/[a-z0-9-]+/evidence[.]json$" },
+        "retraction_note": { "$ref": "#/$defs/optional" }, "revision": { "$ref": "#/$defs/event" },
+        "history": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/event" } },
+        "supersedes": { "$ref": "#/$defs/strings" }, "superseded_by": { "$ref": "#/$defs/optional" },
+        "topics": { "$ref": "#/$defs/strings" }, "related": { "$ref": "#/$defs/strings" },
+        "claims": { "type": "array", "items": { "$ref": "#/$defs/claim" } },
+        "backing_notes": { "type": "array", "items": { "$ref": "#/$defs/note" } },
+        "evidence": { "oneOf": [{ "$ref": "#/$defs/evidence" }, { "type": "null" }] }
+      },
+      "if": { "properties": { "status": { "const": "retracted" } } },
+      "then": { "properties": { "evidence": { "type": "null" }, "claims": { "maxItems": 0 }, "backing_notes": { "maxItems": 0 }, "verdict": { "type": "null" } } },
+      "else": { "properties": { "evidence": { "type": "object" } } }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false, "required": ["release", "restrictions", "reproduction", "data_hashes", "source_hashes"],
+      "properties": {
+        "release": {
+          "type": "object", "additionalProperties": false, "required": ["recipe_id", "run_id", "manifest_sha256", "bundle_url", "doi"],
+          "properties": {
+            "recipe_id": { "type": "string" }, "run_id": { "type": "string" }, "manifest_sha256": { "$ref": "#/$defs/hash" },
+            "bundle_url": { "$ref": "#/$defs/optional" }, "doi": { "$ref": "#/$defs/optional" }
+          }
+        },
+        "restrictions": { "type": "object", "additionalProperties": false, "required": ["distribution_status"], "properties": { "distribution_status": { "enum": ["full", "withheld"] } } },
+        "reproduction": {
+          "type": "object", "additionalProperties": false, "required": ["status", "reasons", "instructions"],
+          "properties": {
+            "status": { "enum": ["pass", "partial", "fail", "not_run"] },
+            "reasons": { "$ref": "#/$defs/strings" }, "instructions": { "type": "string" }
+          }
+        },
+        "data_hashes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/hash" } },
+        "source_hashes": { "type": "array", "items": { "$ref": "#/$defs/hash" } }
+      }
+    }
+  }
+}

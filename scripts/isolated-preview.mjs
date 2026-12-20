@@ -183,10 +183,22 @@ export async function buildSnapshot(role, input, stateRoot, repoRoot = resolve(i
   }
   await run(process.execPath, ['scripts/build.mjs'], checkout, {
     ...process.env, FINDINGS_SOURCE: 'content', FINDINGS_DIR: target, HF_SITE_PREVIEW_ROLE: role,
+    PUBLIC_SITE_ORIGIN: `http://127.0.0.1:${roles[role].port}`,
     HF_SITE_ATLAS_DIR: '', HF_SITE_ATLAS_AVAILABLE: '', HF_SITE_ATLAS_AREAS: '',
   });
-  for (const file of Object.keys(await inventory(join(checkout, 'dist'))).filter((name) => name.endsWith('.html') && !name.startsWith('evidence/'))) {
+  for (const file of Object.keys(await inventory(join(checkout, 'dist')))) {
     const path = join(checkout, 'dist', file);
+    if (file === 'evidence.json' || /^findings\/[a-z0-9-]+\/evidence\.json$/.test(file)) {
+      const doc = JSON.parse(await readFile(path, 'utf8'));
+      for (const record of doc.records ?? [doc]) {
+        const release = record.evidence?.release;
+        const local = source.routes[release?.bundle_url];
+        if (local) release.bundle_url = local.split('/').map(encodeURIComponent).join('/');
+      }
+      await writeFile(path, JSON.stringify(doc));
+      continue;
+    }
+    if (!file.endsWith('.html') || file.startsWith('evidence/')) continue;
     let html = await readFile(path, 'utf8');
     for (const [url, local] of Object.entries(source.routes)) {
       const href = url.replaceAll('&', '&amp;');
@@ -216,7 +228,7 @@ export function startServer(role, initial, options = {}) {
       if (!file.startsWith(`${active.dist}${sep}`)) { response.writeHead(404).end(); return; }
       const body = await readFile(file);
       response.writeHead(200, { 'content-type': mime[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'x-preview-role': role,
-        'x-preview-version': active.version, 'x-preview-refresh': state.error ? 'failed' : 'ok' });
+        'x-robots-tag': 'noindex, nofollow', 'x-preview-version': active.version, 'x-preview-refresh': state.error ? 'failed' : 'ok' });
       response.end(request.method === 'HEAD' ? undefined : body);
     } catch { response.writeHead(404).end(); }
   });

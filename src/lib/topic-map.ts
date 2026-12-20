@@ -27,6 +27,8 @@ export type ResolvedTopicFinding<T extends TopicFinding = TopicFinding> = {
 };
 
 export const EDITORIAL_TOPIC_ASSIGNMENTS: Readonly<Record<string, TopicAssignment>> = {
+  'sheltered-count-same-year': { primary: 'shelter-and-temporary-housing', related: ['sheltered-count-one-year-lag'] },
+  'sheltered-count-one-year-lag': { primary: 'shelter-and-temporary-housing', related: ['sheltered-count-same-year'] },
   'shelter-beds-same-year': { primary: 'shelter-and-temporary-housing', other: ['understanding-the-numbers', 'geography-and-migration'], related: ['shelter-beds-one-year-lag', 'shelter-capacity-after-prior-unsheltered-rise'] },
   'shelter-beds-one-year-lag': { primary: 'shelter-and-temporary-housing', other: ['understanding-the-numbers', 'geography-and-migration'], related: ['shelter-beds-same-year', 'shelter-capacity-after-prior-unsheltered-rise'] },
   'shelter-capacity-after-prior-unsheltered-rise': { primary: 'shelter-and-temporary-housing', other: ['understanding-the-numbers', 'geography-and-migration'], related: ['shelter-beds-same-year', 'shelter-beds-one-year-lag'] },

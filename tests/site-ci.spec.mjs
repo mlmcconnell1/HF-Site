@@ -20,7 +20,7 @@ test('homepage cards show only current studies and keep updates separate', async
   await page.goto('/');
   const cards = page.locator('main article');
   await expect(cards).toHaveCount(6);
-  const hrefs = await cards.locator('a').evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
+  const hrefs = await cards.locator('a[href^="/findings/"]').evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
   expect(new Set(hrefs).size).toBe(6);
   for (const href of hrefs) {
     expect(fixtures.find(f => href === '/findings/' + f.slug + '/')?.status).toBe('active');
@@ -42,6 +42,76 @@ test('homepage cards show only current studies and keep updates separate', async
   await cards.first().locator('svg').click();
   await expect(page.locator('h1')).toHaveText(question);
   await page.close();
+});
+
+test('topic, related questions, review scopes and note navigation work without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 360, height: 800 } });
+  const checkWidth = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.goto('/');
+  const topic = page.locator('article a[href="/topics/shelter-and-temporary-housing/"]').first();
+  await expect(topic).toBeVisible();
+  await checkWidth();
+  await expect(page.locator('a a')).toHaveCount(0);
+  await topic.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toHaveCount(1);
+  await expect(page.locator('h1')).toHaveText('Shelter and temporary housing');
+  await checkWidth();
+  const links = page.locator('main a[href^="/findings/fixture-"]');
+  await expect(links).toHaveCount(3);
+  await page.locator('main a[href="/findings/fixture-inconclusive/"]').click();
+  const related = page.getByRole('region', { name: 'Related questions' });
+  await expect(related.locator('h3 a')).toHaveCount(2);
+  await checkWidth();
+  await related.locator('a[href="/findings/fixture-verdict-change/"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('h1')).toContainText('faster referrals');
+  const scopes = page.locator('.independent-review details');
+  await expect(scopes).toHaveCount(2);
+  await scopes.last().locator('summary').click();
+  const text = await scopes.last().locator('textarea').inputValue();
+  expect(text).toContain('/findings/fixture-inconclusive/evidence.json');
+  expect(text).toContain('synthetic-fixture-verdict-change-run-001');
+  await page.getByRole('link', { name: 'How we tested this finding' }).click();
+  await expect(page).toHaveURL(/\/backing-notes\/fixture-verdict-change\/$/);
+  await expect(page.locator('main table').first()).toBeVisible();
+  await expect(page.locator('main img').first()).toBeVisible();
+  await expect(page.locator('main')).toContainText('referral-model');
+  await checkWidth();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('main table').first()).toBeVisible();
+  await page.goto('/findings/fixture-retracted/');
+  await expect(page.locator('.independent-review, .related-questions, a[href^="/backing-notes/"]')).toHaveCount(0);
+  await page.close();
+});
+
+test('anonymous evidence endpoints agree with HTML and omit withdrawn files', async ({ request }) => {
+  const index = await request.get('/evidence.json');
+  expect(index.ok()).toBeTruthy();
+  const portfolio = await index.json();
+  expect(portfolio.records.map(record => record.slug).sort()).toEqual(fixtures.map(item => item.slug).sort());
+  for (const item of fixtures) {
+    const url = `/findings/${item.slug}/`;
+    const response = await request.get(url + 'evidence.json');
+    expect(response.ok()).toBeTruthy();
+    const doc = await response.json();
+    expect(doc).toEqual(portfolio.records.find(record => record.slug === item.slug));
+    expect(doc.slug).toBe(item.slug);
+    expect(doc.status).toBe(item.status);
+    expect(doc.question).toBe(item.question);
+    const html = await (await request.get(url)).text();
+    expect(html).toContain(`href="${url}evidence.json"`);
+    if (item.status === 'retracted') {
+      expect(doc.evidence).toBeNull();
+      expect(JSON.stringify(doc)).not.toMatch(/\.csv|\.svg|run-001|synthetic-bundles/);
+    }
+  }
+  const note = portfolio.records.find(record => record.slug === 'fixture-verdict-change').backing_notes[0];
+  expect(note.url).toBe('/backing-notes/fixture-verdict-change/');
+  expect(note.revision).toBe(2);
+  const path = '/findings/fixture-verdict-change/backing-notes/referral-timing/';
+  for (const name of ['r2.json', 'r2.md']) expect((await request.get(path + name)).status()).toBe(404);
+  for (const name of ['estimate.csv', 'interval.svg']) expect((await request.get(path + 'assets/' + name)).status()).toBe(200);
 });
 
 test('glossary terms have shareable links without JavaScript', async ({ browser }) => {
@@ -97,6 +167,8 @@ test('search UI finds question text and run IDs, narrows by verdict, and returns
   const results = page.locator('[data-pagefind-results]');
   await expect(query).toBeVisible();
 
+  await query.fill('referral-model');
+  await expect(results.locator('a[href="/backing-notes/fixture-verdict-change/"]')).toBeVisible();
   await query.fill('In a simulation, did more outreach change shelter referrals?');
   await expect(results.locator('a[href="/findings/fixture-inconclusive/"]')).toBeVisible();
   await query.fill('synthetic-fixture-supports-run-001');
@@ -151,7 +223,7 @@ test('search excludes home, index, and static browse routes', async ({ page }) =
 
 test('axe reports no serious or critical violations on public pages and every fixture type', async ({ page }) => {
   test.setTimeout(60_000);
-  const routes = ['/', '/findings/', '/how-to-read/', '/glossary/', ...fixtures.map((finding) => `/findings/${finding.slug}/`)];
+  const routes = ['/', '/findings/', '/how-to-read/', '/glossary/', '/topics/shelter-and-temporary-housing/', '/backing-notes/fixture-verdict-change/', ...fixtures.map((finding) => `/findings/${finding.slug}/`)];
   for (const route of routes) {
     await page.goto(route);
     const results = await new AxeBuilder({ page }).analyze();

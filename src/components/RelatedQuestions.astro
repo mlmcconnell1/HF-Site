@@ -1,0 +1,42 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { editorialTopics } from '../lib/findings';
+
+interface Props {
+  finding: CollectionEntry<'findings'>;
+  allFindings: CollectionEntry<'findings'>[];
+}
+
+const { finding, allFindings } = Astro.props;
+const selected = editorialTopics(allFindings).get(finding.data.slug)?.related ?? [];
+const selectedSlugs = new Set([finding.data.slug, ...selected.map(({ slug }) => slug)]);
+const hasSharedShelterSamplePair = (selectedSlugs.has('shelter-beds-same-year') && selectedSlugs.has('shelter-beds-one-year-lag'))
+  || (selectedSlugs.has('sheltered-count-same-year') && selectedSlugs.has('sheltered-count-one-year-lag'));
+---
+
+{selected.length > 0 && (
+  <section class="related-questions" aria-labelledby="related-questions-title">
+    <h2 id="related-questions-title">Related questions</h2>
+    <ul>
+      {selected.map(({ slug, question, answer, qualifications }) => (
+        <li>
+          <h3><a href={`/findings/${slug}/`}>{question}</a></h3>
+          <p>{answer}</p>
+          {qualifications.map((qualification) => <p class="related-questions__qualification">{qualification}</p>)}
+        </li>
+      ))}
+    </ul>
+    {hasSharedShelterSamplePair && <p class="related-questions__shared-sample">The same-year and following-year studies use many of the same areas and years. Their samples vary and can overlap. They are not independent replications.</p>}
+  </section>
+)}
+
+<style>
+  .related-questions { margin-block: 2rem; }
+  .related-questions h2 { margin-block: 0 1rem; }
+  .related-questions ul { display: grid; gap: 1rem; list-style: none; margin: 0; padding: 0; }
+  .related-questions li { border-inline-start: 3px solid var(--color-border, #b8c8d3); padding-inline-start: 1rem; }
+  .related-questions h3 { font-size: 1.05rem; margin: 0 0 .4rem; }
+  .related-questions h3, .related-questions h3 a { overflow-wrap: anywhere; }
+  .related-questions p { margin: .35rem 0; }
+  .related-questions__qualification { color: var(--color-muted, #4c5962); font-size: .94rem; }
+</style>

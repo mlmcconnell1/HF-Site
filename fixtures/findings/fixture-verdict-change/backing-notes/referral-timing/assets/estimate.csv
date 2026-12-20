@@ -1,0 +1,2 @@
+analysis,variant,term,estimate,se,ci_level,ci_low,ci_high,units
+fit,base,synthetic_measure,-0.40,0.10,0.95,-0.60,-0.20,synthetic units

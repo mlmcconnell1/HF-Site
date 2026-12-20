@@ -3,6 +3,8 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 import Finding from '../../layouts/Finding.astro';
 import Notice from '../../components/Notice.astro';
 import ResearchDetails from '../../components/ResearchDetails.astro';
+import RelatedQuestions from '../../components/RelatedQuestions.astro';
+import IndependentReview from '../../components/IndependentReview.astro';
 import VerdictToken from '../../components/VerdictToken.astro';
 import { getVerdict } from '../../lib/verdicts';
 import { renderPublicationMarkdown } from '../../lib/markdown';
@@ -31,6 +33,8 @@ export async function getStaticPaths() {
 const { finding, record, allFindings } = Astro.props as { finding: FindingEntry; record: PackageRecord; allFindings: FindingEntry[] };
 const data = finding.data;
 const isRetracted = data.status === 'retracted';
+const canReview = data.status === 'active' && data.distribution_status !== 'private';
+const hasNotes = canReview && Boolean(record.provenance.backing_notes?.length);
 const latest = data.history.at(-1)!;
 const entries = new Map(allFindings.map((entry) => [entry.data.slug, entry]));
 const replacement = data.status === 'superseded' && data.superseded_by ? entries.get(data.superseded_by) : undefined;
@@ -173,6 +177,13 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
           </section>
         )}
 
+        {canReview && <RelatedQuestions {finding} {allFindings} />}
+        {hasNotes && (
+          <nav class="finding-evidence" aria-label="Methods and reproduction">
+            <a href={`/backing-notes/${data.slug}/`}>How we tested this finding</a>
+            <a href={bundle.public_url} rel="noopener noreferrer">Open the research bundle</a>
+          </nav>
+        )}
         <ResearchDetails summary="Research details">
           <div data-pagefind-weight="0.3">
           {!attention && <>
@@ -201,7 +212,7 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
               <div><dt>Bundle format</dt><dd>{bundle.bundle_format_version}</dd></div>
               {bundle.doi && <div><dt>DOI</dt><dd><a href={`https://doi.org/${bundle.doi}`}>{bundle.doi}</a></dd></div>}
             </dl>
-            <p><a href={bundle.public_url} rel="noopener noreferrer">Open the published research bundle</a></p>
+            {!hasNotes && <p><a href={bundle.public_url} rel="noopener noreferrer">Open the published research bundle</a></p>}
           </section>
 
           <section class="source-hashes" aria-labelledby="source-hashes-title">
@@ -211,6 +222,7 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
           </div>
         </ResearchDetails>
 
+        {canReview && <div data-pagefind-ignore><IndependentReview {finding} {allFindings} /></div>}
         <section class="history-section" aria-labelledby="history-title">
           <h2 id="history-title">Publication history</h2>
           <ol class="history-list">
@@ -234,6 +246,7 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
       </>
     )}
 
+    {data.distribution_status !== 'private' && <p><a href={`/findings/${data.slug}/evidence.json`}>Machine-readable {isRetracted ? 'withdrawal record' : 'evidence'} (JSON)</a></p>}
     {!isRetracted && <section class="citation" aria-labelledby="citation-title">
       <h2 id="citation-title">Cite this finding</h2>
       <p id="citation-text">{data.title}. HHP-Lab Findings. {currentUrl} Published {latestDate}. Run {bundle.run_id}.{doi && ` DOI: ${doi}.`}</p>
@@ -249,6 +262,8 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
 <style is:global>
   .finding-page { --reading-measure: 43rem; }
   .finding-header { margin-bottom: 2rem; }
+  .finding-evidence { display: flex; gap: .75rem 1.5rem; flex-wrap: wrap; align-items: baseline; margin: 1.5rem 0; }
+  .finding-evidence a:first-child { font-size: 1.1rem; font-weight: 700; }
   .finding-header h1 { margin: 0; }
   .finding-verdict { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.4rem; }
   .finding-base-verdict { display: inline-flex; align-items: center; gap: .55rem; color: var(--muted); font-size: .72rem; }

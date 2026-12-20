@@ -2,6 +2,13 @@
 
 ## Mapping contract and ownership
 
+HF-Publish review is tracked in `hfpub-v30`. The preview also pairs
+`sheltered-count-same-year` and `sheltered-count-one-year-lag` under Shelter
+and temporary housing. These studies count people in shelter. Their links
+stay separate from the three outdoor-count studies below. Review the topic
+introduction, ordering and sample-overlap caveat against the complete
+preview before release.
+
 HF-Publish owns each question, answer, material qualification, permanent
 finding slug and URL, publisher tag, and lifecycle record. HF-Site owns the
 small editorial mapping in `src/lib/topic-map.ts`: one primary topic, zero
@@ -16,7 +23,7 @@ The synthetic fixture `tests/fixtures/topic-map.synthetic.json` demonstrates
 outdoor counts, total counts, causation and prior living arrangements. In its
 worked mapping, `beds-outdoors` has the primary topic Shelter and temporary
 housing, the secondary topic Understanding the numbers, and links in this
-editorial order to `beds-total` then `prior-living`. Its answer says the
+editorial order to `beds-total`, `prior-living` and `shelter-capacity`. Its answer says the
 outdoor estimate moves down with substantial uncertainty, while its
 qualification says the observational comparison does not establish
 causation. The total-count item separately qualifies that one-night counts

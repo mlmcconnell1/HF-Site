@@ -9,10 +9,18 @@ import { defaultTopicAssignments, resolveTopicMap, type TopicAssignment } from '
 
 export { EDITORIAL_TOPIC_ASSIGNMENTS, resolveTopicMap } from './topic-map';
 
+// Exercise the same routes in synthetic builds without adding trial slugs to the editorial map.
+const fixtureTopics: Record<string, TopicAssignment> = {
+  'fixture-inconclusive': { primary: 'shelter-and-temporary-housing', related: ['fixture-mixed', 'fixture-verdict-change'] },
+  'fixture-mixed': { primary: 'shelter-and-temporary-housing', other: ['understanding-the-numbers'], related: ['fixture-inconclusive'] },
+  'fixture-verdict-change': { primary: 'shelter-and-temporary-housing', related: ['fixture-inconclusive'] },
+};
+
 /** Resolve approved editorial topics and related question projections for a selected inventory. */
 export function editorialTopics(entries: readonly { data: Publication }[], assignments?: Readonly<Record<string, TopicAssignment>>) {
   const inventory = entries.map(({ data }) => data);
-  return resolveTopicMap(inventory, assignments ?? defaultTopicAssignments(inventory));
+  const defaults = process.env.FINDINGS_SOURCE === 'fixtures' ? fixtureTopics : undefined;
+  return resolveTopicMap(inventory, assignments ?? defaultTopicAssignments(inventory, defaults));
 }
 
 const indexName = 'findings-index.json';

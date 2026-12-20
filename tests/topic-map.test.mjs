@@ -4,19 +4,29 @@ import { readFile } from 'node:fs/promises';
 import { defaultTopicAssignments, resolveTopicMap } from '../src/lib/topic-map.ts';
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/topic-map.synthetic.json', import.meta.url), 'utf8'));
+const relatedQuestionsSource = await readFile(new URL('../src/components/RelatedQuestions.astro', import.meta.url), 'utf8');
+
+test('adds the shared-sample qualification only for the actual same-year and lag pair', () => {
+  assert.match(relatedQuestionsSource, /selectedSlugs\.has\('shelter-beds-same-year'\) && selectedSlugs\.has\('shelter-beds-one-year-lag'\)/);
+  assert.match(relatedQuestionsSource, /samples vary and can overlap\. They are not independent replications\./);
+  assert.match(relatedQuestionsSource, /selected\.length > 0/);
+  assert.match(relatedQuestionsSource, /overflow-wrap: anywhere/);
+});
+
 test('resolves one finding and ordered approved related questions with qualifications', () => {
   const result = resolveTopicMap(fixture.inventory, { 'beds-outdoors': fixture.assignments['beds-outdoors'] });
   assert.equal(result.size, 1);
-  assert.deepEqual(result.get('beds-outdoors').related.map(({ slug }) => slug), ['beds-total', 'prior-living']);
+  assert.deepEqual(result.get('beds-outdoors').related.map(({ slug }) => slug), ['beds-total', 'prior-living', 'shelter-capacity']);
   assert.equal(result.get('beds-outdoors').related[0].question, 'What happens to total homelessness counts?');
   assert.match(result.get('beds-outdoors').related[0].qualifications[0], /annual prevalence/);
 });
 
 test('allows partial and complete mappings, shared topics, reciprocal ordered links and unmapped older findings', () => {
-  assert.equal(resolveTopicMap(fixture.inventory, fixture.assignments).size, 3);
+  assert.equal(resolveTopicMap(fixture.inventory, fixture.assignments).size, 4);
   assert.equal(resolveTopicMap(fixture.inventory, {}).size, 0);
   assert.equal(resolveTopicMap(fixture.inventory, fixture.assignments).get('beds-total').primary, 'shelter-and-temporary-housing');
-  assert.deepEqual(resolveTopicMap(fixture.inventory, fixture.assignments).get('beds-total').related.map(({ slug }) => slug), ['beds-outdoors']);
+  assert.deepEqual(resolveTopicMap(fixture.inventory, fixture.assignments).get('beds-total').related.map(({ slug }) => slug), ['beds-outdoors', 'shelter-capacity']);
+  assert.deepEqual(resolveTopicMap(fixture.inventory, fixture.assignments).get('shelter-capacity').related.map(({ slug }) => slug), ['beds-outdoors', 'beds-total', 'prior-living']);
   assert.ok(fixture.inventory.some(({ slug }) => slug === 'older-unmapped'));
 });
 

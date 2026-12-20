@@ -80,6 +80,7 @@ test('publication refresh retains the last good page until a complete wording up
   await preview.refresh();
   const refreshed = await fetch('http://127.0.0.1:4322/');
   assert.equal(refreshed.headers.get('x-preview-refresh'), 'ok');
+  assert.equal(refreshed.headers.get('x-robots-tag'), 'noindex, nofollow');
   assert.equal(await refreshed.text(), revised.toString());
 });
 

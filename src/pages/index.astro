@@ -1,7 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { latestPublicationFirst } from '../lib/findings';
+import { editorialTopics, latestPublicationFirst } from '../lib/findings';
+import { topicTitles } from '../lib/editorial-topics';
 import { lifecycleLabels } from '../lib/site-routes';
 import { studyArt } from '../lib/study-art';
 import { getVerdict } from '../lib/verdicts';
@@ -10,19 +11,25 @@ import mission from '../../editorial/home.json';
 const findings = (await getCollection('findings')).sort(latestPublicationFirst);
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const active = findings.map(entry => entry.data).filter(data => data.status !== 'retracted').filter(data => data.status === 'active');
-const studies = active.slice(0, 6).map(data => ({
-  href: `/findings/${data.slug}/`,
-  art: data.slug,
-  label: data.tags[0] || 'Research finding',
-  question: data.question,
-  heading: 'The bottom line',
-  answer: data.headline_text,
-  detail: data.limitations[0],
-  scope: [getVerdict(data.headline_verdict).label, data.geographies].join(' · '),
-  action: 'Read the finding',
-}));
+const topics = editorialTopics(findings);
+type HomeCard = { href: string; topicHref?: string; art: string; label: string; question: string; heading: string; answer: string; detail?: string; scope?: string; action: string };
+const studies: HomeCard[] = active.slice(0, 6).map(data => {
+  const topic = topics.get(data.slug)?.primary;
+  return {
+    href: `/findings/${data.slug}/`,
+    ...(topic ? { topicHref: `/topics/${topic}/` } : {}),
+    art: data.slug,
+    label: topic ? topicTitles[topic] : data.tags[0] || 'Research finding',
+    question: data.question,
+    heading: 'The bottom line',
+    answer: data.headline_text,
+    detail: data.limitations[0],
+    scope: [getVerdict(data.headline_verdict).label, data.geographies].join(' · '),
+    action: 'Read the finding',
+  };
+});
 // Until the first release, use real reader guides in the same layout.
-const guides = [
+const guides: HomeCard[] = [
   {
     href: '/glossary/#pit', art: 'shelter-beds-one-year-lag', label: 'Glossary',
     question: 'Who gets counted on a single night?', heading: 'The short answer',
@@ -47,18 +54,20 @@ const cards = studies.length ? studies : guides;
       <div class="cards">
         {cards.map(card => (
           <article>
-            <a href={card.href}>
-              <span class="label">{card.label}</span>
-              <h2>{card.question}</h2>
-              <svg viewBox="-80 0 480 172" aria-hidden="true" set:html={studyArt(card.art)} />
-              <div class="answer">
-                <h3>{card.heading}</h3>
-                <p>{card.answer}</p>
-                {'detail' in card && card.detail && <p>{card.detail}</p>}
-              </div>
-              <small>{'scope' in card && card.scope}</small>
-              <strong>{card.action} →</strong>
-            </a>
+            <div class="card-content">
+              {card.topicHref ? <a class="label topic-link" href={card.topicHref}>{card.label}</a> : <span class="label">{card.label}</span>}
+              <a class="finding-link" href={card.href}>
+                <h2>{card.question}</h2>
+                <svg viewBox="-80 0 480 172" aria-hidden="true" set:html={studyArt(card.art)} />
+                <div class="answer">
+                  <h3>{card.heading}</h3>
+                  <p>{card.answer}</p>
+                  {card.detail && <p>{card.detail}</p>}
+                </div>
+                <small>{card.scope}</small>
+                <strong>{card.action} →</strong>
+              </a>
+            </div>
           </article>
         ))}
       </div>
@@ -91,13 +100,14 @@ const cards = studies.length ? studies : guides;
   .intro { font-size:18px; color:#334962; margin:10px 0 28px; }
   .layout { display:grid; grid-template-columns:minmax(0,3.5fr) minmax(218px,1fr); gap:28px; margin-bottom:22px; }
   .cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; align-content:start; }
-  article,article a { display:grid; grid-template-rows:subgrid; grid-row:span 6; row-gap:0; }
+  article,.card-content,.finding-link { display:grid; grid-template-rows:subgrid; grid-row:span 6; row-gap:0; min-width:0; }
   article { background:white; box-shadow:0 2px 10px #102f4b10; }
-  article a { color:inherit; text-decoration:none; }
-  article a:hover h2,article a:focus-visible h2,nav a:hover strong { text-decoration:underline; }
-  article a > :not(svg) { margin-inline:18px; }
+  .finding-link { grid-row:span 5; color:inherit; text-decoration:none; }
+  .finding-link:hover h2,.finding-link:focus-visible h2,nav a:hover strong { text-decoration:underline; }
+  .label,.finding-link > :not(svg) { margin-inline:18px; }
   .label,h3 { text-transform:uppercase; font:bold 13px/1.45 Arial; letter-spacing:.09em; }
   .label { color:#195291; margin-top:20px; }
+  .topic-link { justify-self:start; overflow-wrap:anywhere; }
   article:nth-child(3n+2) .label { color:#12695d; }
   article:nth-child(3n) .label { color:#98501e; }
   article h2 { margin-block:10px 16px; }
@@ -107,7 +117,7 @@ const cards = studies.length ? studies : guides;
   .answer p { margin:7px 0 0; }
   small,time { color:#42566c; font-size:14px; }
   small { margin-block:14px; }
-  article strong { color:#195291; padding:15px 0 18px; border-top:1px solid #d6dfea; }
+  article strong { margin-top:auto; color:#195291; padding:15px 0 18px; border-top:1px solid #d6dfea; }
   aside { border-top:5px solid #f0c45b; padding-top:12px; }
   aside h2 { font-size:30px; }
   .update { padding:16px 0; border-bottom:1px solid #cbd5de; }

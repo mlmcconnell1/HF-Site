@@ -444,6 +444,64 @@ function assertFixtureOnly(target) {
   if (!resolved.startsWith(`${fixtureRoot}${path.sep}`)) throw new Error(`Refusing to write outside fixtures/findings: ${resolved}`);
 }
 
+function addBackingNote(fixture, assets) {
+  const noteId = 'referral-timing';
+  const base = `backing-notes/${noteId}`;
+  const markdown = `---
+schema: hhp-backing-notes/v1
+finding: referral-timing
+revision: 2
+investigations: [referral-model@1]
+---
+## Comparing referral times
+
+We compared intake timing in a simulated sample. The interval describes uncertainty in the fitted association.
+
+| Estimate | Lower 95% limit | Upper 95% limit |
+| ---: | ---: | ---: |
+| −0.40 | −0.60 | −0.20 |
+
+![Interval for the simulated referral estimate, entirely below zero](assets/interval.svg)
+
+[Download the estimate and limits](assets/estimate.csv)
+
+## Limitations
+
+The simulation cannot establish what happens to real households.
+
+## Replay
+
+Compare the base fit for synthetic_measure with the estimate table. Record any discrepancy in the estimate or either endpoint.
+`;
+  const files = { 'interval.svg': svgAsset(fixture), 'estimate.csv': csvAsset(fixture) };
+  const evidence = Object.entries(files).map(([name, bytes]) => {
+    assets[`${base}/assets/${name}`] = bytes;
+    return { path: `notes/${name}`, permission: 'public', sha256: sha256(bytes) };
+  });
+  const { recipe_id, run_id, manifest_sha256 } = fixture.bundle;
+  const note = {
+    assets: Object.keys(files).map(name => `${base}/assets/${name}`),
+    finding: fixture.finding.id,
+    investigation_records: [{
+      evidence, id: 'referral-model', method: 'Synthetic referral timing regression',
+      replay_inputs: [{ reference: 'inputs/panel.csv', sha256: sha256('synthetic-panel') }],
+      results: [{
+        data_sha256: sha256('synthetic-result-row'), finding: fixture.finding.id, manifest_sha256, recipe_id,
+        row_selector: { analysis: 'fit', term: 'synthetic_measure', variant: 'base' },
+        run_id, table: 'results/regression_estimates.parquet', variant: 'base',
+      }],
+      revision: 1, software: { simulator: '1.0' },
+    }],
+    investigations: ['referral-model@1'], note_id: noteId, path: `${base}/r2.md`, revision: 2, sha256: sha256(markdown),
+  };
+  assets[note.path] = markdown;
+  // Match HHP-Lab canonical_bytes, including sorted nested keys and no trailing newline.
+  assets[`${base}/r2.json`] = JSON.stringify(note, (_, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
+  return note;
+}
+
 async function writePackage(fixture) {
   const packageDir = path.join(fixtureRoot, fixture.slug);
   await mkdir(packageDir, { recursive: true });
@@ -461,6 +519,7 @@ async function writePackage(fixture) {
     [`data/${fixture.fitName}`]: 'analysis,variant,n,n_clusters,r2,r2_within\nfit,base,120,20,0.42,0.30\n',
     [`data/${fixture.variantsName}`]: variantsCsvAsset(fixture),
   };
+  const note = fixture.slug === 'fixture-verdict-change' ? addBackingNote(fixture, assets) : null;
   for (const [assetPath, contents] of Object.entries(assets)) {
     const target = path.join(packageDir, assetPath);
     assertFixtureOnly(target);
@@ -468,6 +527,13 @@ async function writePackage(fixture) {
     await writeFile(target, contents, 'utf8');
   }
   const sidecar = provenance(fixture, { 'index.md': index, ...assets });
+  if (note) {
+    sidecar.backing_notes = [note];
+    sidecar.source_files[`publications/${fixture.slug}/notes/referral.md`] = note.sha256;
+    for (const file of note.investigation_records[0].evidence) {
+      sidecar.source_files[`publications/${fixture.slug}/${file.path}`] = file.sha256;
+    }
+  }
   await writeFile(path.join(packageDir, 'provenance.json'), `${JSON.stringify(sidecar, null, 2)}\n`, 'utf8');
 }
 

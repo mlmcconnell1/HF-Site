@@ -16,6 +16,8 @@ const isExcludedFromSearch = Astro.url.pathname === '/'
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <link rel="alternate" type="application/json" href="/evidence.json" title="Evidence index" />
+    {(isFixtureSource || previewRole) && <meta name="robots" content="noindex,nofollow" />}
     {isExcludedFromSearch && <meta name="pagefind:exclude" />}
     <meta name="theme-color" content="#f5f2eb" />
     <title>{title}</title>
@@ -59,6 +61,7 @@ const isExcludedFromSearch = Astro.url.pathname === '/'
           <a href="/glossary/">Glossary</a>
           {atlasAvailable && <a href="/localities/">Localities</a>}
           <a href="/sources/">Data sources</a>
+          <a href="/evidence.json">Evidence index (JSON)</a>
           <a href="/changes/">Publication history</a>
           <a href="/request/">Request a question</a>
         </nav>

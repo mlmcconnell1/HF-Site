@@ -31,6 +31,9 @@ export interface MarkdownOptions {
   slug: string;
   /** Must verify site routes, package-relative files, and authored same-page fragments. */
   internalTargetExists: (href: string) => boolean;
+  /** Opt-in resolver for explicitly verified images; omitted editorial images remain forbidden. */
+  resolveImage?: (href: string) => string | null;
+  headingIdPrefix?: string;
 }
 
 export interface PublicationMarkdownOptions extends MarkdownOptions {
@@ -132,7 +135,7 @@ function validateHref(href: string, options: MarkdownOptions): 'external' | 'int
 
 function prepareHref(href: string, options: MarkdownOptions): string {
   validateHref(href, options);
-  return href.startsWith('#') ? `#user-content-${href.slice(1)}` : href;
+  return href.startsWith('#') ? `#user-content-${options.headingIdPrefix ?? ''}${href.slice(1)}` : href;
 }
 
 const markdownSchema: SanitizeSchema = {
@@ -234,7 +237,7 @@ function resolveSanitizedFragments(options: MarkdownOptions): Plugin<[], HastRoo
         const target = node.properties.href.slice(1);
         const sanitizedTarget = resolveId(target);
         if (ids.has(sanitizedTarget)) node.properties.href = `#${sanitizedTarget}`;
-        else if (!target.startsWith('user-content-')) throw new Error(`[${options.slug}] Rendered Markdown fragment target does not exist: #${target}`);
+        else if (options.headingIdPrefix || !target.startsWith('user-content-')) throw new Error(`[${options.slug}] Rendered Markdown fragment target does not exist: #${target}`);
       });
     };
   };
@@ -319,7 +322,7 @@ async function renderSegment(source: string, options: MarkdownOptions, section: 
     .use(remarkGfm)
     .use(publication ? publicationLinks(publication.options, publication.figures, section, sourceOffset) : editorialLinks(options))
     .use(remarkToRehype)
-    .use(rehypeSlug)
+    .use(rehypeSlug, options.headingIdPrefix ? { prefix: options.headingIdPrefix } : undefined)
     .use(rehypeAutolinkHeadings, { behavior: 'wrap' })
     .use(rehypeSanitize, markdownSchema)
     .use(resolveSanitizedFragments(options));
@@ -339,12 +342,23 @@ function editorialLinks(options: MarkdownOptions): Plugin<[], MdastRoot> {
       });
       visit(tree, (node) => {
         if (node.type === 'link') (node as Link).url = prepareHref((node as Link).url, options);
-        if (node.type === 'image') throw new Error(`[${options.slug}] Editorial Markdown images are not allowed.`);
+        if (node.type === 'image') {
+          const image = node as Image;
+          const resolved = options.resolveImage?.(image.url);
+          if (!resolved) throw new Error(`[${options.slug}] Editorial Markdown image is not a verified asset: ${image.url}`);
+          validateHref(resolved, options);
+          image.url = resolved;
+        }
         if (node.type === 'linkReference' || node.type === 'imageReference') {
           const reference = node as LinkReference | ImageReference;
           const definition = definitions.get(reference.identifier);
           if (!definition) throw new Error(`[${options.slug}] Markdown reference has no definition: ${reference.identifier}`);
-          if (node.type === 'imageReference') throw new Error(`[${options.slug}] Editorial Markdown images are not allowed.`);
+          if (node.type === 'imageReference') {
+            const resolved = options.resolveImage?.(definition.url);
+            if (!resolved) throw new Error(`[${options.slug}] Editorial Markdown image is not a verified asset: ${definition!.url}`);
+            validateHref(resolved, options);
+            definition!.url = resolved;
+          }
         }
       });
     };
