@@ -16,6 +16,24 @@ test('selects only digest-verified attachment bytes for active public notes', as
   assert.equal(selected.some(({ path }) => path.endsWith('.md') || path.endsWith('.json')), false);
 });
 
+test('accepts qualified bundle samples only under the samples directory', async () => {
+  const item = await load();
+  const note = item.provenance.backing_notes[0];
+  const path = note.path.replace(/\.md$/, '.json');
+  const original = item.verifiedFiles.get(path).toString();
+  const replay = note.investigation_records[0].replay_inputs[0];
+  const prior = replay.reference;
+  for (const reference of ['samples/subst_fd@base.parquet', 'samples/../x@base.parquet',
+    'samples/x@../base.parquet', 'assets/x@base.parquet', 'samples/x@base.csv']) {
+    const bytes = Buffer.from(original.replace(JSON.stringify(prior), JSON.stringify(reference)));
+    replay.reference = reference;
+    item.verifiedFiles.set(path, bytes);
+    item.provenance.asset_sha256[path] = createHash('sha256').update(bytes).digest('hex');
+    if (reference === 'samples/subst_fd@base.parquet') assert.equal(verifiedBackingNoteAssets(item).length, 2);
+    else assert.throws(() => verifiedBackingNoteAssets(item), /invalid path or digest/);
+  }
+});
+
 test('does not select notes for inactive or private distributions', async () => {
   const inactive = await load();
   inactive.frontmatter.status = 'superseded';

@@ -5,6 +5,8 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const digestPattern = /^[a-f0-9]{64}$/;
 const attachmentPathPattern = /^backing-notes\/([a-z0-9]+(?:-[a-z0-9]+)*)\/assets\/([A-Za-z0-9][A-Za-z0-9._-]*)$/;
 const relativePattern = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._/-]+$/;
+// Results bundles name their sample tables after an analysis and variant.
+const samplePattern = /^samples\/[A-Za-z0-9_][A-Za-z0-9_-]*@[A-Za-z0-9_][A-Za-z0-9_-]*\.parquet$/;
 
 function fail(slug, message) {
   throw new Error(`[${slug}] ${message}`);
@@ -43,7 +45,9 @@ function validateInvestigation(item, investigation) {
   }
   if (!Array.isArray(investigation.replay_inputs) || !investigation.replay_inputs.length) fail(slug, 'investigation requires replay inputs');
   for (const replay of investigation.replay_inputs) {
-    if (!relativePattern.test(replay?.reference ?? '') || !digestPattern.test(replay?.sha256 ?? '')) fail(slug, 'investigation replay input has an invalid path or digest');
+    const path = replay?.reference;
+    if (typeof path !== 'string' || !(relativePattern.test(path) || samplePattern.test(path))
+      || !digestPattern.test(replay?.sha256 ?? '')) fail(slug, 'investigation replay input has an invalid path or digest');
   }
   if (!Array.isArray(investigation.results) || !Array.isArray(investigation.evidence)
     || (!investigation.results.length && !investigation.evidence.length)) fail(slug, 'investigation requires results or evidence');
