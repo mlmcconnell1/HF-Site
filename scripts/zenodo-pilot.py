@@ -101,7 +101,23 @@ def _origin(url: str) -> tuple[str, str, int]:
     return parsed.scheme.lower(), parsed.hostname.lower(), parsed.port or (443 if parsed.scheme == "https" else 80)
 
 
-def _open(url: str, timeout: float, allowed_origin: tuple[str, str, int]):
+def _check_redirect(source: str, target: str, allowed_origin: tuple[str, str, int],
+                    file_id: str | None) -> None:
+    if _origin(source) == allowed_origin:
+        if _origin(target) == allowed_origin:
+            return
+        # Sandbox storage uses the file UUID from the record, split across directories.
+        if (allowed_origin == _origin(SANDBOX)
+                and isinstance(file_id, str)
+                and re.fullmatch(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", file_id)):
+            storage = urllib.parse.urlsplit(target)
+            if (storage.scheme == "https" and storage.netloc == "zenodo-download-test.cern.ch"
+                    and storage.path == f"/{file_id[:2]}/{file_id[2:4]}/{file_id[4:]}/data"):
+                return
+    raise PilotError("redirect changed origin or continued beyond sandbox storage")
+
+
+def _open(url: str, timeout: float, allowed_origin: tuple[str, str, int], *, file_id: str | None = None):
     origin = _origin(url)
     if origin != allowed_origin:
         raise PilotError("file URL is not same-origin with the sandbox API")
@@ -110,8 +126,7 @@ def _open(url: str, timeout: float, allowed_origin: tuple[str, str, int]):
 
     class SafeRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, request, response, code, message, headers, new_url):
-            if _origin(new_url) != allowed_origin:
-                raise PilotError("redirect changed origin")
+            _check_redirect(request.full_url, new_url, allowed_origin, file_id)
             return super().redirect_request(request, response, code, message, headers, new_url)
 
     opener = urllib.request.build_opener(SafeRedirect)
@@ -168,7 +183,7 @@ def verify_record(record_id: str, expected: dict[str, str], *, base_url: str = S
         if not isinstance(link, str) or not link:
             raise PilotError(f"record has no file content link for {name}")
         url = urllib.parse.urljoin(endpoint, link)
-        with _open(url, timeout, allowed_origin) as response:
+        with _open(url, timeout, allowed_origin, file_id=found[name].get("id")) as response:
             content = _read_limited(response)
         observed[name] = sha256(content)
         if observed[name] != digest:

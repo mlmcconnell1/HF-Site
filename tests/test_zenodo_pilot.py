@@ -153,6 +153,27 @@ class ZenodoPilotTests(unittest.TestCase):
         with self.assertRaisesRegex(pilot.PilotError, "filenames differ"):
             pilot.verify_record("42", {"other.csv": pilot.sha256(content)}, base_url=self.base)
 
+    def test_storage_redirect_is_limited_to_one_matching_sandbox_file(self):
+        origin = pilot._origin(pilot.SANDBOX)
+        source = pilot.SANDBOX + "/api/records/101/files/payload.csv/content"
+        file_id = "12345678-abcd-1234-abcd-123456789abc"
+        target = "https://zenodo-download-test.cern.ch/12/34/5678-abcd-1234-abcd-123456789abc/data"
+        pilot._check_redirect(source, target + "?response-content-type=text/plain", origin, file_id)
+        for url in [target.replace("https:", "http:"), target.replace(".ch/", ".ch.example/"),
+                    target.replace(".ch/", ".ch:8443/"), target.replace("/12/", "/13/"),
+                    target + "/extra", target.replace("https://", "https://user@")]:
+            with self.subTest(url=url), self.assertRaises(pilot.PilotError):
+                pilot._check_redirect(source, url, origin, file_id)
+        for start, dest, expected, pin in [
+            (source, target, origin, None),
+            (source, target, origin, "bad-id"),
+            (target, source, origin, file_id),
+            (target, target, origin, file_id),
+            (self.base, target, pilot._origin(self.base), file_id),
+        ]:
+            with self.subTest(start=start, pin=pin), self.assertRaises(pilot.PilotError):
+                pilot._check_redirect(start, dest, expected, pin)
+
     def test_remote_cross_origin_file_links_and_redirects_are_rejected(self):
         Handler.records["43"] = json.dumps({"id": 43, "conceptrecid": 40, "doi": "10.5072/zenodo.43", "files": [{
             "key": "payload.csv",

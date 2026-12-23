@@ -59,11 +59,29 @@ the same directory when downloading. For browser readers, link the
 individual files directly because a downloaded Markdown guide alone
 does not bring its siblings with it.
 
-**Open check.** We have not published our own linked sandbox versions.
-Confirm the draft-to-public URL transition, version identifiers, anonymous
-recovery, terms, attribution and rate-limit behavior on those two records.
-On HTTP 429, pause according to the service response and retry later.
-Do not present a sandbox DOI as a permanent research citation.
+## HHP-Lab sandbox results, 23 December 2026
+
+Both records share concept ID `669370` and list HHP-Lab as creator, open
+access and CC0 for the synthetic files. Zenodo is the preferred archive.
+
+| Version | Sandbox DOI | CSV value |
+| --- | --- | --- |
+| [1.0](https://sandbox.zenodo.org/records/669371) | `10.5072/zenodo.669371` | 1 |
+| [2.0](https://sandbox.zenodo.org/records/669372) | `10.5072/zenodo.669372` | 2 |
+
+We downloaded v2 and then v1 anonymously after both were published. The
+API and filename-preserving browser routes returned the expected SHA-256
+for each 56-byte guide and 23-byte CSV. The sibling CSV route also worked
+without the download query. The original CSV remained unchanged.
+Responses included rate-limit headers. No throttling occurred during these
+reads. On HTTP 429, pause according to the service response and retry later.
+
+The sandbox check covers published records only. Draft URL assignment,
+production storage redirects, custody and real evidence rights still need
+confirmation for the first live release. Sandbox DOIs are test identifiers.
+Changed files need a new linked version. A rights withdrawal requires
+holding the affected material, coordinating with the archive custodian and
+linking the public withdrawal notice to the affected version.
 
 ## Optional sandbox check (manual publishing required)
 
@@ -105,8 +123,10 @@ not use the deposit API or a token. Sandbox quick start and API guidance:
    `v1/manifest.json` and `v2/manifest.json`. The root `manifest.json` has the
    `versions` object read by this command. It GETs the public record metadata
    and each file, accepts Zenodo's `links.download` or `links.self` content
-   URL, and requires the file URL and every redirect to stay on the sandbox
-   API's exact origin. It checks record IDs, the shared concept record ID,
+   URL, and requires initial file links to use the sandbox API origin.
+   A file response may redirect to HTTPS on `zenodo-download-test.cern.ch`
+   only at the storage path matching the API file UUID. No further redirect
+   from storage is allowed. It checks record IDs, the shared concept record ID,
    distinct version DOIs, exact filenames, and downloaded SHA-256 values.
    Run it from a signed-out browser session or a clean client to independently
    check the public landing pages and file links as well.
@@ -115,9 +135,8 @@ The sandbox may be unavailable, records may be cleared, and its behavior can
 differ from production. The record endpoint is a read-only public API request;
 Zenodo's developer page has broad authentication language alongside examples
 of public record retrieval. If anonymous retrieval is denied, record that as
-a failed check rather than adding a token. Cross-origin file storage links
-are rejected, so this same-origin check may need adjustment if Zenodo changes
-its file-link behavior. This small check does not measure
+a failed check. Changes to the storage host or path require a new review.
+This small check does not measure
 rate limits, long-term preservation, DOI registration reliability, source
 attribution, licensing, archive contents, site links, or scientific
 reproducibility.
