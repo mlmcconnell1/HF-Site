@@ -4,12 +4,10 @@ Cloudflare Workers serves the static files. The pull request workflow builds
 fixtures, checks the CSP and runs Wrangler with `--dry-run`. It needs no
 deployment credentials. Keep automatic Git deployment disabled.
 
-Follow the [local review workflow](../README.md#review-locally-and-deploy-to-cloudflare-workers).
+Follow **HF-Site review** in `~/Source/HF-Publish/RELEASE-WORKFLOW.md`.
 Use `FINDINGS_SOURCE=fixtures pnpm workers:review` for synthetic findings.
 The review sets `PUBLIC_SITE_ORIGIN` for the feed and sitemap.
-Running `pnpm workers:deploy` replaces the shared public preview at
-`https://hf-site-preview.hhp-lab.workers.dev`. The separate production
-Worker is reserved for reviewed real content after Phase 2 checks.
+The separate production Worker is reserved for reviewed real content after Phase 2 checks.
 
 Every static response gets the CSP and privacy/security headers
 from `public/_headers`. Workers Static Assets applies all matching rules: headers

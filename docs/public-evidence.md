@@ -54,63 +54,11 @@ pages would miss that script. Inspect technical archives for source panels,
 intermediate data and unnecessary columns. A working preview or successful
 Wrangler dry run says nothing about redistribution rights or scientific replay.
 
-## Release procedure to implement and verify
-
-1. **Inventory and clear.** Follow HF-Publish's `PUBLICATION-STANDARD.md`
-   and `RELEASE-WORKFLOW.md` in the companion repository. For every file,
-   including nested archives, trace ownership, reuse terms, attribution,
-   private information, restrictions and source references. Include side
-   CSVs, Parquet columns, derived aggregates, figures and report tables.
-   Unknown terms count as restricted. Record the audit and resolve or
-   withhold blocked findings upstream.
-2. **Plan stable links.** With authorization, prepare a draft record and
-   reserve its version DOI. Establish the final HTTPS file URLs before
-   freezing the publication. Confirm the archive basename matches the
-   bundle URL expected by HF-Publish. Put the downloadable file URL in
-   `bundle.public_url` and the version DOI in `bundle.doi`. A DOI landing
-   page alone cannot be used as a bundle download. If the host cannot
-   provide suitable URLs in advance, settle a versioned mirror path first.
-3. **Regenerate upstream.** Replace development links in the publisher
-   inputs, including prose, supplements, replay instructions and the
-   machine-readable record. Regenerate packages and index. Record each
-   approved file's name, role, byte length, SHA-256 and relevant findings.
-   Keep the downloaded archive hash distinct from the internal manifest
-   hash. Record run IDs, recipe IDs and expected replay results.
-4. **Review and promote.** Review accepted studies together with existing
-   publications in the [publication preview](../README.md#two-local-previews-and-one-public-site).
-   Run HF-Publish planning against the complete findings
-   and evidence trees. Resolve blockers, inspect the exact plan and obtain
-   human approval tied to its digest. Promote the approved snapshot using
-   HF-Publish. A changed input requires a new plan and review. Promotion
-   alone does not authorize an external upload.
-5. **Publish and check the evidence.** After explicit approval, deposit
-   only cleared files from the promoted evidence inventory. Use a clean
-   client outside the LAN and Tailnet without cookies or credentials.
-   Verify final URLs, file bytes, archive membership, manifest identities,
-   checksums and every link reachable from the public material. Test the
-   documented replay and record exactly what was reproduced.
-6. **Review the site separately.** Build from the promoted
-   `<release>/site-findings/` directory using the [Workers workflow](../README.md#production).
-   Check public HTML, JSON, feeds and downloads for local or private
-   references, broken links and missing permissions. Review crawler and
-   indexing choices for production. Keep preview protections. Confirm
-   the finding's canonical URL and versioned evidence agree before and
-   after deployment. Obtain separate authorization for the reviewed
-   production build. After successful live checks, send its deployment
-   receipt to HF-Publish for the verified release history.
-
 ## Release checks and responsibilities
 
-HF-Analysis records study decisions. HHP-Lab produces and verifies research
-packages. HF-Publish owns release planning and promotion. HF-Site presents
-the supplied claims and should refuse an unsafe public upload. Make required
-publisher changes upstream instead of patching generated HTML or JSON.
-
-Today the site fingerprint check binds a local review to built files.
-It does **not** certify the external archive, permissions or release approval.
-Apply the checks above manually to real material on either public Worker
-until the automated checks are implemented. Treat a public preview as public
-even when indexing is discouraged.
+Use `~/Source/HF-Publish/RELEASE-WORKFLOW.md` for the operating procedure,
+especially **Evidence and rights** and **HF-Site review**. The archive
+pilot and implementation issues below track gaps in automation.
 
 | Bead under `homelessness-facts-public-evidence-q36` | Expected outcome |
 | --- | --- |

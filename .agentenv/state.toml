@@ -8,13 +8,13 @@ schema = 1
 
 [[managed_files]]
   path = "AGENTS.md"
-  sha256 = "c43c82df52cdeb10189703daccd4af7ef815d1bb7a588a40e837191e1516086a"
+  sha256 = "0342372745dec277458adc5d9b35dc9c50a88c24ba73a4e1f57591283b2c3d5a"
   target = "codex"
   source_kind = "guidance"
 
 [[managed_files]]
   path = "CLAUDE.md"
-  sha256 = "814850e94ca33c6922a022b645ed6fe59e529375cc8e5f9c324d8b0052decb00"
+  sha256 = "050edc0d91f0f1923e43c5438435e3fd9c700942d0b81262ca565d083320a089"
   target = "claude"
   source_kind = "guidance"
 

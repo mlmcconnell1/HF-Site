@@ -40,6 +40,10 @@ source = "beads_viewer.md"
 priority = 50
 
 [[guidance]]
+source = "agentenv/publication.txt"
+priority = 40
+
+[[guidance]]
 root = "guidance_loc"
 source = "landing_the_plane.md"
 priority = 30
