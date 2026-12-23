@@ -107,7 +107,7 @@ if (mode === 'previews') {
   const env = { ...process.env, FINDINGS_SOURCE: 'content', FINDINGS_DIR: target,
     PUBLIC_SITE_ORIGIN: site.origin, CI: '1', HF_SITE_PREVIEW_ROLE: '', HF_SITE_ATLAS_DIR: '' };
   delete env.CLOUDFLARE_API_TOKEN;
-  execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: checkout, env, stdio: 'inherit' });
+  execFileSync(process.execPath, ['scripts/build.mjs', '--isolated-preview'], { cwd: checkout, env, stdio: 'inherit' });
   const dist = join(checkout, 'dist');
   const index = await load(join(dist, 'findings-index.json'));
   const review = { ...site, count: index.findings.length, source: 'content', digest: fingerprint(dist) };

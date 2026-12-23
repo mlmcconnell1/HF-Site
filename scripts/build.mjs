@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { resolveSourceMode } from './source-mode.mjs';
@@ -11,14 +12,18 @@ const { source, directory, forwardedArgs } = resolveSourceMode({
   args: process.argv.slice(2),
   root,
 });
-if (forwardedArgs.length > 0) {
+// Only the throwaway preview checkout and offline rehearsal render unapproved inputs.
+const isolated = forwardedArgs.length === 1 && forwardedArgs[0] === '--isolated-preview'
+  && directory === resolve(root, 'content/findings') && !existsSync(resolve(root, '.git'))
+  && existsSync(resolve(root, 'public/evidence'));
+if (forwardedArgs.length > 0 && !isolated) {
   throw new Error(`Unexpected build arguments: ${forwardedArgs.join(' ')}`);
 }
 
 const env = { ...process.env, FINDINGS_SOURCE: source };
 delete env.HF_SITE_ATLAS_AVAILABLE;
 delete env.HF_SITE_ATLAS_AREAS;
-if (directory) env.FINDINGS_DIR = await snapshotExternalFindings(root, directory);
+if (directory) env.FINDINGS_DIR = await snapshotExternalFindings(root, directory, { release: !isolated });
 const atlasDirectory = process.env.HF_SITE_ATLAS_DIR?.trim();
 if (atlasDirectory && !atlasDirectory.startsWith('/')) {
   throw new Error('HF_SITE_ATLAS_DIR must be an absolute path to the verified local atlas directory');

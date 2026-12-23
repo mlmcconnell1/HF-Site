@@ -206,7 +206,7 @@ export async function prepareSnapshot(role, input, stateRoot, repoRoot = resolve
 
 export async function buildSnapshot(role, input, stateRoot, repoRoot) {
   const { source, roleRoot, attempt, checkout, target } = await prepareSnapshot(role, input, stateRoot, repoRoot);
-  await run(process.execPath, ['scripts/build.mjs'], checkout, {
+  await run(process.execPath, ['scripts/build.mjs', '--isolated-preview'], checkout, {
     ...process.env, FINDINGS_SOURCE: 'content', FINDINGS_DIR: target, HF_SITE_PREVIEW_ROLE: role,
     PUBLIC_SITE_ORIGIN: `http://127.0.0.1:${roles[role].port}`,
     HF_SITE_ATLAS_DIR: '', HF_SITE_ATLAS_AVAILABLE: '', HF_SITE_ATLAS_AREAS: '',

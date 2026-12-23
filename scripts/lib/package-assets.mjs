@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
@@ -503,11 +504,33 @@ export async function readDesignTrial(directory, reviewedDrafts) {
 /** Return verified package records, including the exact bytes and SVG metadata. */
 export async function runVerification(options) {
   const { packages } = await verifyCatalog(options);
+  if (options.release && options.source === 'content') {
+    const directory = resolveFindingsDirectory(options.root, options.source, options.directory);
+    verifyReleaseTerms(packages, directory, directory);
+  }
   return packages;
 }
 
+function verifyReleaseTerms(packages, snapshot, directory) {
+  const slugs = packages.filter(item => item.frontmatter.status !== 'retracted').map(item => item.slug);
+  if (!slugs.length) return;
+  const label = slugs.join(', ');
+  const reports = process.env.HF_SITE_AUDIT_DIR;
+  if (!reports || !isAbsolute(reports)) {
+    fail(label, 'external-sources.json and terms.json required in absolute HF_SITE_AUDIT_DIR');
+  }
+  const relativeReport = relative(resolve(import.meta.dirname, '../../public'), reports);
+  if (relativeReport !== '..' && !relativeReport.startsWith('..' + sep)) {
+    fail(label, 'HF_SITE_AUDIT_DIR must stay outside public/');
+  }
+  const result = spawnSync('python3', ['-B', resolve(import.meta.dirname, '../verify-release-terms.py'),
+    snapshot, dirname(directory), reports], { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  if (result.status !== 0) fail(label, result.stderr.trim() || 'release terms verifier failed');
+}
+
 /** Capture an external catalog so rendering and asset staging use the same verified bytes. */
-export async function snapshotExternalFindings(root, directory) {
+export async function snapshotExternalFindings(root, directory, { release = false } = {}) {
   const { packages, indexBytes } = await verifyCatalog({ root, source: 'content', directory });
   const snapshot = await mkdtemp(join(tmpdir(), 'hhp-site-findings-'));
   if (indexBytes) await writeFile(join(snapshot, 'findings-index.json'), indexBytes, { flag: 'wx' });
@@ -518,6 +541,7 @@ export async function snapshotExternalFindings(root, directory) {
       await writeFile(destination, bytes, { flag: 'wx' });
     }
   }
+  if (release) verifyReleaseTerms(packages, snapshot, directory);
   return snapshot;
 }
 

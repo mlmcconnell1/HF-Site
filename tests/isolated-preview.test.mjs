@@ -5,9 +5,21 @@ import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { Server } from 'node:http';
 import { identifySource, roles, serve, startServer } from '../scripts/isolated-preview.mjs';
 
 const digest = (value) => createHash('sha256').update(value).digest('hex');
+const origin = ({ server }) => `http://127.0.0.1:${server.address().port}`;
+
+// Assert the requested addresses without taking ports from an active editorial preview.
+function useTestPorts(t, ports) {
+  const listen = Server.prototype.listen;
+  t.mock.method(Server.prototype, 'listen', function (port, host) {
+    assert.equal(port, ports.shift());
+    assert.equal(host, '127.0.0.1');
+    return listen.call(this, 0, host);
+  });
+}
 async function makeInput(role) {
   const root = await mkdtemp(join(tmpdir(), 'hf-preview-roundtrip-'));
   await mkdir(join(root, 'site-findings', 'sample'), { recursive: true });
@@ -83,6 +95,7 @@ test('research notices require a pinned prior package and cannot carry the withd
 });
 
 test('publication refresh retains the last good page until a complete wording update', async t => {
+  useTestPorts(t, [4322]);
   const input = await makeInput('publication');
   const preview = await serve('publication', input, async (role, root) => {
     const source = await identifySource(role, root);
@@ -99,7 +112,7 @@ test('publication refresh retains the last good page until a complete wording up
   entry.size_bytes = revised.length;
   await writeFile(markerPath, JSON.stringify(marker));
   await preview.refresh();
-  const retained = await fetch('http://127.0.0.1:4322/');
+  const retained = await fetch(origin(preview));
   assert.equal(retained.headers.get('x-preview-refresh'), 'failed');
   assert.match(await retained.text(), /Synthetic example/);
   await writeFile(join(input, 'site-findings', entry.path), revised);
@@ -107,13 +120,14 @@ test('publication refresh retains the last good page until a complete wording up
   marker.release_id = 'r-' + marker.plan_sha256.slice(0, 20);
   await writeFile(markerPath, JSON.stringify(marker));
   await preview.refresh();
-  const refreshed = await fetch('http://127.0.0.1:4322/');
+  const refreshed = await fetch(origin(preview));
   assert.equal(refreshed.headers.get('x-preview-refresh'), 'ok');
   assert.equal(refreshed.headers.get('x-robots-tag'), 'noindex, nofollow');
   assert.equal(await refreshed.text(), revised.toString());
 });
 
-test('serves concurrent roles on fixed loopback ports with independent routes and evidence', async () => {
+test('serves concurrent roles on fixed loopback ports with independent routes and evidence', async t => {
+  useTestPorts(t, [4321, 4322]);
   const build = async (role, port) => {
     const dist = await mkdtemp(join(tmpdir(), `hf-preview-dist-${role}-`));
     await mkdir(join(dist, 'findings'));
@@ -127,11 +141,11 @@ test('serves concurrent roles on fixed loopback ports with independent routes an
   const publication = startServer('publication', builds[1]);
   try {
     await Promise.all([once(research.server, 'listening'), once(publication.server, 'listening')]);
-    const [a, b] = await Promise.all([fetch('http://127.0.0.1:4321/findings/'), fetch('http://127.0.0.1:4322/findings/')]);
+    const [a, b] = await Promise.all([research, publication].map(role => fetch(origin(role) + '/findings/')));
     assert.equal(a.status, 200); assert.equal(b.status, 200);
     assert.equal(await a.text(), 'research');
     assert.equal(await b.text(), 'publication');
-    assert.equal(await (await fetch('http://127.0.0.1:4321/evidence/sample.dat')).text(), 'research');
-    assert.equal(await (await fetch('http://127.0.0.1:4322/evidence/sample.dat')).text(), 'publication');
+    assert.equal(await (await fetch(origin(research) + '/evidence/sample.dat')).text(), 'research');
+    assert.equal(await (await fetch(origin(publication) + '/evidence/sample.dat')).text(), 'publication');
   } finally { research.server.close(); publication.server.close(); }
 });

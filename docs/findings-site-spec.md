@@ -584,9 +584,34 @@ aggregate use and supply catalog or registry evidence with a terms URL,
 review date and scope. These checks cover the publisher's aggregate exports.
 They do not clear raw rows or external downloads.
 
-Release review must separately check `external-sources.json` and bind the
-terms audit to the linked evidence. HHP-Lab's `audited_tables_sha256`
-covers the audited tables. The archive itself requires a separate digest.
+Content builds and the package verification CLI also check the private
+review records for every non-retracted finding. HF-Site reads HF-Publish's
+`plan.json` and `evidence/` beside the findings tree. The private input
+directory is `HF_SITE_AUDIT_DIR/<plan_sha256>/`. It contains the unchanged
+HHP-Lab package report `terms.json` and one
+`<slug>/external-sources.json` per finding. These files stay outside the
+served tree. The directory key selects the review for this exact plan.
+The checks assume a trusted review directory. They do not authenticate
+the reviewer or authorize publication.
+
+The source record must be complete under `external-sources/1`, with a
+release ID matching the run, a source manifest digest, and a SHA-256 and
+terms links for each source. The source manifest and results bundle
+manifest identify different inputs. HF-Site checks the bundle manifest
+against provenance and the exact archive bytes against the plan.
+
+The package report covers CSV and Parquet files under `findings/`,
+`evidence/` and `expanded/` (the original bundle member paths). The verifier
+recomputes HHP-Lab's `audited_tables_sha256` from these paths and bytes.
+Missing or extra tables, unresolved columns, disallowed use at the audited
+scope and failed audits block a build. Additional archives without expanded
+coverage and ambiguous member paths also block a build. Public URL and
+remote download checks remain separate.
+
+Synthetic fixtures, empty collections and notice-only collections need no
+private reports. Isolated draft previews and the offline rehearsal retain
+package integrity checks and can render material still under review.
+See `~/Source/HF-Publish/RELEASE-WORKFLOW.md` for the release procedure.
 
 ## 18. Phasing
 
