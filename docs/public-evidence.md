@@ -118,3 +118,10 @@ or redistribution rights. The release still needs item-level terms decisions
 covering derivatives, a cleared source set for replay and approval of a new
 plan. One bundle URL and four narrative links still point to a local server.
 Anonymous public retrieval and clean public replay remain unverified.
+
+On December 23, the owner agreed to retain the same-year candidate with
+disclosure of the Hawaiʻi and Maui county boundary differences and the
+unknown original monthly FRED download date. The monthly comparison
+matched through December 2025. Independent verification and redistribution
+clearance remain conditions of that decision. The HF-Publish same-year
+review record contains the proposed disclosure.
