@@ -104,3 +104,17 @@ existing replay and verification claims are therefore not evidence of
 public retrievability or redistribution permission. HF-Analysis/HHP-Lab
 owners must resolve source terms and provide a cleared file list and
 replayable source set upstream before a public archive can be prepared.
+
+### December 23 same-year candidate
+
+The private inventory covers 26 finding files, four directly linked evidence
+files and 29 regular archive members. The initial audit flagged 21 of 33
+tables. The reviewed column map resolved two standalone CSVs, bringing the
+total to 14 passes. The 19 remaining failures are Backing Note citation
+indexes with unmapped lineage fields.
+
+**Withhold all 59 entries.** Metadata checks alone cannot establish ownership
+or redistribution rights. The release still needs item-level terms decisions
+covering derivatives, a cleared source set for replay and approval of a new
+plan. One bundle URL and four narrative links still point to a local server.
+Anonymous public retrieval and clean public replay remain unverified.

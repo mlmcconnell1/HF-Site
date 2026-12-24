@@ -130,3 +130,46 @@ The private scratch paths and verifier output were kept out of the repository.
 - This review did not alter either adjacent repository, the preview, evidence
   archives, or tracker state. Upstream regeneration and the next HF-Publish
   plan remain outstanding.
+
+## December 23 HF-Publish candidate
+
+The December 23 plan covers only `shelter-beds-same-year`. It omits the
+one-year-lag package, evidence archive and verification.
+
+The December 23 editorial review leads with 408 increases across 94 metros.
+The replayed model covers 902 signed annual changes across 98 metro areas.
+Its CR1 estimate is 1.53, standard error 1.28, with 95% interval
+[−1.01, 4.07] people counted as unsheltered per 100 additional year-round
+beds. This matches the older release-r2 same-year CR1 sample and result. The
+older one-year-lag finding remains a separate 680-observation, 92-area result
+(−0.4534 with 95% interval [−4.7525, 3.8458]).
+
+### Fresh offline checks
+
+Fresh offline verification (`hhplab results verify <extracted-bundle> --json`)
+of the candidate bundle and both credited-preview bundles with Python
+3.12.3 and HHP-Lab `hhplab 0.1` returned integrity and
+reproducibility `pass`, zero differences, zero errors, and no unavailable
+artifacts. This verifies the supplied bundles. Original release-r2 primary
+archives were unavailable and source inputs were not reconstructed.
+
+The candidate's `same-year-comparisons.csv` distinguishes estimates on the
+same underlying records. For all 902 signed changes across 98 areas, CR1 is
+1.5298 with 95% interval [−1.0061, 4.0657], while WCR is 1.5298 with interval
+[−12.7942, 4.1850]. For the 408 increases-only comparisons across 94 areas,
+WCR is 1.0045 with interval [−13.1579, 13.8142]. The review checked these
+comparison rows against the draft. Independent replay of the WCR analysis
+behind the headline remains outstanding.
+
+Using the exact `plan.sources` paths, HF-Publish `verify_plan` and
+`verify_sources_still_match` both passed. All 26 finding files and all four
+evidence files match the saved plan. The saved plan still has five local URL
+release blockers.
+
+### Decision
+
+**As of December 23, 2026,** keep `shelter-beds-same-year` and
+`shelter-beds-one-year-lag` explicitly withheld. Candidate bundle replay and
+plan-source checks pass, but local URL blockers remain, source reconstruction
+was not performed, and the candidate omits the lag finding. Neither finding
+is cleared for public release.

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { resolveSourceMode } from './source-mode.mjs';
+import { frozenRelease, verifyWorkerUpload } from './lib/upload-evidence.mjs';
 
 const receipt = '.astro/workers-review.json';
 
@@ -42,8 +43,9 @@ export async function main() {
   if (target === 'production' && gitBranch !== 'main') throw new Error('Production requires main');
 
   if (action === 'review') {
-    const { source } = resolveSourceMode({ command: 'dev', root: process.cwd() });
+    const { source, directory } = resolveSourceMode({ command: 'dev', root: process.cwd() });
     if (target === 'production' && source !== 'content') throw new Error('Production requires real findings');
+    const release = source === 'content' ? frozenRelease(directory, process.env.HF_SITE_MANIFEST_SHA256) : undefined;
     const env = { ...process.env, FINDINGS_SOURCE: source, PUBLIC_SITE_ORIGIN: site.origin, CI: '1' };
     delete env.CLOUDFLARE_API_TOKEN;
     const run = (...args) => execFileSync('pnpm', args, { env, stdio: 'inherit' });
@@ -55,7 +57,7 @@ export async function main() {
     execFileSync('python3', ['scripts/check-csp.py'], { stdio: 'inherit' });
     if (source === 'fixtures') run('test:ci');
     const count = JSON.parse(readFileSync('dist/findings-index.json', 'utf8')).findings.length;
-    const review = { ...site, digest, source, count };
+    const review = { ...site, digest, source, count, release };
     checkReview(review, site, fingerprint('dist'), gitBranch);
     const { preview } = await import('astro');
     const server = await preview({ server: { host: '127.0.0.1', port: 4321 } });
@@ -79,6 +81,10 @@ export async function main() {
   const upload = join(snapshot, 'assets');
   cpSync('dist', upload, { recursive: true });
   checkReview(review, site, fingerprint(upload), gitBranch);
+  if (action === 'deploy') {
+    await verifyWorkerUpload(review, upload, process.env.HF_SITE_DEPLOY_AUTHORIZATION);
+    checkReview(review, site, fingerprint(upload), gitBranch);
+  }
   const config = join(snapshot, 'wrangler.json');
   writeFileSync(config, JSON.stringify({
     name: site.name,

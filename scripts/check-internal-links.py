@@ -2,6 +2,7 @@
 """Check local links in a static output tree without making network requests."""
 
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import sys
@@ -41,6 +42,12 @@ def output_file(root: Path, path: str, base: Path | None = None) -> Path:
 
 
 def main():
+    if sys.argv[1:] == ["--document-links"]:
+        parser = LinkParser()
+        parser.feed(sys.stdin.buffer.read().decode("utf-8"))
+        parser.close()
+        print(json.dumps(parser.links))
+        return 0
     root = Path(sys.argv[1] if len(sys.argv) > 1 else "dist").resolve()
     if not root.is_dir():
         raise SystemExit(f"internal link check: output directory does not exist: {root}")

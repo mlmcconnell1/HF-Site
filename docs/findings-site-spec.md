@@ -605,8 +605,16 @@ The package report covers CSV and Parquet files under `findings/`,
 recomputes HHP-Lab's `audited_tables_sha256` from these paths and bytes.
 Missing or extra tables, unresolved columns, disallowed use at the audited
 scope and failed audits block a build. Additional archives without expanded
-coverage and ambiguous member paths also block a build. Public URL and
-remote download checks remain separate.
+coverage and ambiguous member paths also block a build.
+
+The preview and production upload gates bind real content to the frozen
+HF-Publish release, its pinned manifest (`HF_SITE_MANIFEST_SHA256`) and
+the reviewed site revision. `HF_SITE_DEPLOY_AUTHORIZATION` identifies an
+absolute path to the private HF-Publish deployment authorization with an
+additional `target` of `preview` or `production`. The gate compares the
+artifact digest and previous deployment pointer, checks staged assets and
+requires anonymous HTTPS downloads of the approved evidence, including
+linked replay files. Offline review makes no live download claims.
 
 Synthetic fixtures, empty collections and notice-only collections need no
 private reports. Isolated draft previews and the offline rehearsal retain
