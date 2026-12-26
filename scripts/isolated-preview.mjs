@@ -258,7 +258,7 @@ export function startServer(role, initial, options = {}) {
     } catch { response.writeHead(404).end(); }
   });
   if (options.onError) server.on('error', options.onError);
-  server.listen(config.port, '127.0.0.1');
+  server.listen(options.port ?? config.port, '127.0.0.1');
   return { server, state };
 }
 

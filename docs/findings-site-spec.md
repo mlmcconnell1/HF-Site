@@ -644,6 +644,41 @@ private reports. Isolated draft previews and the offline rehearsal retain
 package integrity checks and can render material still under review.
 See `~/Source/HF-Publish/RELEASE-WORKFLOW.md` for the release procedure.
 
+### Offline cross-repository rehearsal
+
+Run the synthetic handoff from HF-Site with sibling HF-Analysis, HF-Publish
+and HHP-Lab checkouts, the HHP-Lab virtual environment and preinstalled
+Playwright Chromium.
+
+```sh
+pnpm test:rehearsal
+```
+
+The command runs `../HF-Publish/rehearse.py` with `../HHP-Lab/.venv/bin/python`.
+It creates a private temporary home, preserves `PLAYWRIGHT_BROWSERS_PATH`
+and prints the rehearsal directory. Both preview servers use automatically
+assigned loopback ports so existing previews can stay open. The run checks
+the original and alternative research drafts, the staged wording revision,
+two frozen releases, a withdrawal and rollback. All approvals, uploads and
+receipts are simulated locally.
+
+HF-Publish owns release assembly, promotion, deployment history and the
+canonical operational procedure. HF-Site owns the renderer, preview checks,
+artifact fingerprint and site-side review. Follow
+`../HF-Publish/RELEASE-WORKFLOW.md` for operational review and recovery.
+
+After a run, compare `result.json`, `initial/review.json`, `later/review.json`,
+`receipt-*.json` and `releases/current.json`. HF-Publish verifies that failed
+uploads and failed live checks leave the deployment pointer unchanged, then
+checks the successful deployment sequence.
+HF-Site checks that both frozen artifacts retain the selected south evidence
+byte-for-byte and index both the finding and backing note in Pagefind. Its
+rollback assertion uses the production history identity helper against the
+retained initial review. If a check fails, keep the printed private directory
+for diagnosis, compare both reviews and retained receipts with the current
+pointer, and rerun only in a fresh private directory after correcting the
+cause. Do not manually promote a synthetic release.
+
 ## 18. Phasing
 
 - **Phase 1 (launchable):** §2–§11, §13–§17. Every fixture in §16 renders,
