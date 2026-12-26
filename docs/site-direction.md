@@ -22,8 +22,8 @@ to the decision. Keep implementation status in Beads.
   for publication and prominence. Select features for public relevance.
   Record the reason for the selection. Keep the complete list chronological.
 - State what changed, for whom, where, when and by how much. Give uncertainty
-  in familiar units. Distinguish a count on one night from the population
-  experiencing homelessness over a year. Separate association from causation,
+  in familiar units. Distinguish a count on one night from the number of
+  people who were homeless at any point during the year. Separate association from causation,
   and uncertainty from evidence of little effect.
 - Identify the most important caveat in the opening. Address alternative
   explanations and what evidence would change the conclusion. Keep policy
@@ -136,7 +136,7 @@ explanation, Pew for restraint, ProPublica for editorial hierarchy and
 USAFacts for topic discovery. Keep a distinctive masthead, readable type,
 restrained color and enough information on the first screen to reward a
 curious visitor. Avoid generic slogans, oversized search panels, decorative
-statistics and imagery that exploits people experiencing homelessness.
+statistics and imagery that exploits people who are homeless.
 
 Pair every chart with units, period, geography, sources, uncertainty where
 relevant, an accessible text equivalent and a route to the plotted data.
