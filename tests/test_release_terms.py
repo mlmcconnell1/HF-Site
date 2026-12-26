@@ -38,6 +38,7 @@ def synthetic(case="pass"):
     bundle["public_url"] = "https://example.org/files/results.tar.gz?download=1"
     table = b"illustration\n1\n"
     assumed = case.startswith("assumed")
+    split = case.startswith("assumed split")
     source_id = "synthetic/example"
     members = [("sample.csv", table)]
     if assumed:
@@ -50,7 +51,14 @@ def synthetic(case="pass"):
         page = page.replace(b"Placement: source_list", b"Placement: source_list\nPermission assumption: " + notice.encode())
         page = page.split(b"License: Synthetic terms")[0]
         terms = {"row_level": "unknown", "aggregate": "unknown", "terms_origin": "default_unknown", "evidence": []}
-        if case != "assumed aggregate only":
+        if split:
+            use_notice = "Original observations restricted. Independent analyses assume permission."
+            page = page.replace(b"Permission assumption: " + notice.encode(), use_notice.encode())
+            credit.pop("permission_assumption")
+            credit.update(license_status="restricted", use_notice=use_notice,
+                          redistribution={"row_level": "restricted", "aggregate": "unknown"})
+            terms["row_level"] = "restricted"
+        elif case != "assumed aggregate only":
             path = "panels/test.parquet"
             provenance["permission_decisions"].append({"path": path, "parents": [path], "strict_disposition": "included"})
         for entry in provenance["permission_decisions"]:
@@ -63,10 +71,18 @@ def synthetic(case="pass"):
     for entry in provenance["permission_decisions"]:
         row = entry["path"].startswith("panels/")
         use = "narrative_figures" if entry["path"] == "findings.json" else "model_outputs"
+        if split:
+            entry["source_uses"] = [dict(source_id=source_id, use=use, action="allow",
+                                         assumed=True, policy_version="license-policy/1")]
         parents.append({"path": entry["path"], "scope": "row_level" if row else "aggregate",
                         "strict_disposition": "included", "sources": [source_id], "strict_use_decision": {
                             "effective_action": "allow", "use": "original_redistribution" if row else use,
                             "findings": [grant]}})
+    if split:
+        for parent in parents:
+            parent["strict_use_decision"]["policy_version"] = "license-policy/1"
+        if case == "assumed split stale":
+            entry["source_uses"][0]["policy_version"] = "stale"
     if case == "assumed wrong use":
         parents[1]["strict_use_decision"]["use"] = "aggregates"
     if case == "assumed denied":
@@ -131,6 +147,10 @@ def synthetic(case="pass"):
         record["warnings"] = [key + ": redistribution terms are unclear; the uncertainty is recorded as an assumption."]
         if case == "assumed stale inventory":
             record["source_records"][0]["sha256"] = sha(b"changed")
+        if split:
+            record["source_records"][0].update(redistribution_status="restricted",
+                                                row_level="restricted",
+                                                terms_links=["https://example.org/terms"])
     if case == "missing link":
         record["source_records"][0]["terms_links"] = []
     if case == "missing hash":
@@ -156,7 +176,9 @@ def synthetic(case="pass"):
             entry["terms"].update(aggregate="unknown", row_level="unknown")
             entry["permission_assumptions"] = [source_id]
             entry["columns_by_source"][source_id][0]["permission_assumption"] = True
-            if entry["path"].startswith("findings/"):
+            if split:
+                entry["terms"]["row_level"] = "restricted"
+            if split or entry["path"].startswith("findings/"):
                 entry["scope"] = "aggregate"
         if case == "assumed hidden ban":
             entries[0]["terms"]["row_level"] = "restricted"
@@ -187,6 +209,7 @@ class ReleaseTerms(unittest.TestCase):
     def test_assumption_requires_agreement_across_all_release_inputs(self):
         for case, reason in {
             "assumed": None, "assumed wrong use": "model use mismatch",
+            "assumed split": None, "assumed split stale": "source uses differ",
             "assumed denied": "denied use", "assumed missing evidence": "permission for source",
             "assumed stale inventory": "missing bound permission", "assumed hidden ban": "disallows",
             "assumed tampered": "disallows",

@@ -3,7 +3,7 @@ import { validatePublicUrl } from './public-download.mjs';
 const placements = new Set(['source_list', 'download_metadata', 'all_public_outputs', 'tables_and_figures']);
 const publicFields = new Set(['source_id', 'title', 'producer', 'distributor', 'version', 'vintage', 'access_date',
   'credit', 'credit_type', 'modification_notice', 'placement', 'source_url', 'doi', 'license_url',
-  'license_name', 'license_version', 'license_status', 'permission_assumption']);
+  'license_name', 'license_version', 'license_status', 'permission_assumption', 'use_notice']);
 
 function checkPublicText(text, slug) {
   if (typeof text !== 'string' || !text.trim() ||
@@ -56,6 +56,13 @@ export function validateSourceCredits(provenance, slug, markdown) {
     expected.get(id).add(path);
   };
   for (const decision of decisions) {
+    if (decision.source_uses !== undefined && (!Array.isArray(decision.source_uses) ||
+        decision.source_uses.some(use => !record(use) || !Object.hasOwn(decision.sources, use.source_id) ||
+          Object.keys(use).length !== 5 || use.action !== 'allow' || use.assumed !== true ||
+          !['aggregates', 'model_outputs', 'narrative_figures'].includes(use.use) ||
+          typeof use.policy_version !== 'string' || !use.policy_version.trim()))) {
+      fail(slug, 'invalid public source use');
+    }
     for (const sourceId of Object.keys(decision?.sources ?? {})) {
       add(sourceId, 'index.md');
       for (const artifact of provenance.artifacts ?? []) if (artifact.source_table === decision.path) add(sourceId, artifact.path);
@@ -82,7 +89,7 @@ export function validateSourceCredits(provenance, slug, markdown) {
       if (source[field] !== undefined) checkUrl(source[field], slug, field);
     }
     for (const [field, value] of Object.entries(source)) {
-      if (field === 'artifacts') continue;
+      if (field === 'artifacts' || field === 'redistribution') continue;
       if (!publicFields.has(field)) fail(slug, 'unsupported public credit field');
       checkPublicText(value, slug);
     }
@@ -116,6 +123,24 @@ export function validateSourceCredits(provenance, slug, markdown) {
       if (!artifacts.has(ref.path) && !Object.hasOwn(provenance.asset_sha256 ?? {}, ref.path)) fail(slug, `${source.source_id} maps to undeclared artifact ${ref.path}`);
     }
     const lines = blocks[i]?.split('\n') ?? [];
+    for (const decision of decisions) {
+      const id = source.source_id;
+      const terms = decision.sources[id];
+      if (!terms) continue;
+      const uses = (decision.source_uses ?? []).filter(use => use.source_id === id);
+      if (source.redistribution !== undefined || source.use_notice !== undefined || uses.length ||
+          (terms.row_level === 'restricted' && terms.aggregate === 'unknown')) {
+        if (!record(source.redistribution) || Object.keys(source.redistribution).length !== 2 ||
+            terms.row_level !== 'restricted' || terms.aggregate !== 'unknown' ||
+            source.redistribution.row_level !== terms.row_level ||
+            source.redistribution.aggregate !== terms.aggregate ||
+            !uses.length || !decision.assumed_sources?.includes(id) ||
+            /^(panels|samples|derived)\//.test(decision.path) ||
+            !source.use_notice || !lines.includes(source.use_notice)) {
+          fail(slug, 'inconsistent scoped permission or missing use notice');
+        }
+      }
+    }
     if (lines[0] !== (source.title ?? source.source_id) || lines[2] !== source.credit ||
         !lines.includes('Credit type: ' + source.credit_type + '.')) fail(slug, 'missing or altered embedded credit');
     for (const [field, label] of [['modification_notice', 'Modification notice'], ['placement', 'Placement'],
@@ -153,7 +178,7 @@ export function collectSourceCreditIndex(records) {
   const index = new Map();
   for (const { slug, title, credits } of records) for (const source of credits?.sources ?? []) {
     const { artifacts, ...identity } = source;
-    const key = JSON.stringify(identity, Object.keys(identity).sort());
+    const key = JSON.stringify(identity, [...Object.keys(identity), 'row_level', 'aggregate'].sort());
     const entry = index.get(key) ?? { ...source, findings: [] };
     if (!entry.findings.some((finding) => finding.slug === slug)) entry.findings.push({ slug, title, artifacts: source.artifacts });
     index.set(key, entry);

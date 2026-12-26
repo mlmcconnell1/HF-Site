@@ -48,7 +48,10 @@ def check_sources(directory, run_id, assumed_sources):
         require(identified(name) and digest(source.get("sha256")),
                 f"{context} missing source ID or invalid SHA-256")
         links = source.get("terms_links", [])
-        assumed = source.get("redistribution_status") == "unknown"
+        split = (source.get("redistribution_status") == "restricted"
+                 and source.get("row_level") == "restricted" and source.get("aggregate") == "unknown"
+                 and assumed_sources.get(name) == {"aggregate"})
+        assumed = source.get("redistribution_status") == "unknown" or split
         if assumed:
             # external-sources/1 reports uncertainty as a warning, not a grant.
             key = f"{name}:{source['sha256']}"
@@ -58,7 +61,7 @@ def check_sources(directory, run_id, assumed_sources):
                     f"{key}: redistribution terms are unclear; the uncertainty is recorded as an assumption."
                     in record.get("warnings", []), f"{context} missing bound permission assumption")
             unknown.add(name)
-        require(isinstance(links, list) and (links or assumed), f"{context} missing terms link")
+        require(isinstance(links, list) and (links or (assumed and not split)), f"{context} missing terms link")
         for link in links:
             require(isinstance(link, str) and not re.search(r"\s", link), f"{context} invalid terms link")
             try:
@@ -158,6 +161,7 @@ def check_use_decisions(permissions, decisions):
                 f"{path} missing or duplicate parent")
         expected = set()
         assumed = set()
+        expected_uses = []
         for name in decision["parents"]:
             item = parents[name]
             require((name == path or path in item.get("companions", []))
@@ -193,6 +197,13 @@ def check_use_decisions(permissions, decisions):
                     original.update(findings)
                 for source, finding in findings.items():
                     terms = permissions["sources"][source]
+                    if terms["row_level"] == "restricted" and terms["aggregate"] == "unknown":
+                        require(scope == "aggregate" and grant["use"] in
+                                ("aggregates", "model_outputs", "narrative_figures"),
+                                f"{name} restricted observation")
+                        expected_uses.append(dict(source_id=source, use=grant["use"],
+                                                  action="allow", assumed=True,
+                                                  policy_version=grant["policy_version"]))
                     field = "row_level" if grant["use"] == "original_redistribution" else scope
                     require(terms == decision["sources"][source]
                             and terms[field] in ("allowed", "unknown")
@@ -205,6 +216,9 @@ def check_use_decisions(permissions, decisions):
             for tag in item.get("transformations", []):
                 if tag.startswith("reconstructable:"):
                     require(tag.split(":", 1)[1] in original, f"{name} missing reconstructable source review")
+        require(sorted(json.dumps(u, sort_keys=True) for u in expected_uses)
+                == sorted(json.dumps(u, sort_keys=True) for u in decision.get("source_uses", [])),
+                f"{path} source uses differ from frozen permissions")
         require(expected == decision["sources"].keys() and assumed == set(decision.get("assumed_sources", [])),
                 f"{path} mismatched permission or assumption lineage")
 

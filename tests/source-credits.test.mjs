@@ -21,6 +21,21 @@ test('validates the exported HHP-Lab shape and exact public credit text', () => 
   assert.throws(() => validateSourceCredits(data, 'finding', markdown), /Regenerate/);
 });
 
+test('a scoped assumption must retain the restriction, notice and exact use', () => {
+  const use_notice = 'Original values restricted. Independent statistics assume permission.';
+  const redistribution = { row_level: 'restricted', aggregate: 'unknown' };
+  const data = provenance(source({ license_status: 'restricted', redistribution, use_notice }));
+  const decision = data.permission_decisions[0];
+  decision.sources['agency/data'] = { ...redistribution };
+  decision.assumed_sources = ['agency/data'];
+  decision.source_uses = [{ source_id: 'agency/data', action: 'allow', use: 'model_outputs', assumed: true, policy_version: 'v1' }];
+  const visible = markdown + '\n' + use_notice;
+  assert.doesNotThrow(() => validateSourceCredits(data, 'finding', visible));
+  assert.throws(() => validateSourceCredits(data, 'finding', markdown), /use notice/);
+  decision.source_uses[0].use = 'original_redistribution';
+  assert.throws(() => validateSourceCredits(data, 'finding', visible), /public source use/);
+});
+
 test('rejects altered notices, missing artifact mappings and unsafe links', () => {
   assert.throws(() => validateSourceCredits(provenance(source({ modification_notice: 'Modified by HHP-Lab.' })), 'finding', `${markdown}\n\nCredit type: required.`), /modification notice/);
   assert.throws(() => validateSourceCredits(provenance(source({ artifacts: [{ id: 'private/input.csv', path: 'private/input.csv' }] })), 'finding', markdown), /undeclared artifact/);

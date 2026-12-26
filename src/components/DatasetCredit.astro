@@ -9,6 +9,7 @@ const license = [source.license_name, source.license_version].filter(Boolean).jo
 <p>{source.credit}</p>
 {source.modification_notice && <p>Modification notice: {source.modification_notice}</p>}
 {source.permission_assumption && <p><strong>Permission assumption</strong> — {source.permission_assumption}</p>}
+{source.use_notice && <p>{source.use_notice}</p>}
 <dl>
   <dt>Credit type</dt><dd>{source.credit_type}</dd>
   {source.producer && <><dt>Producer</dt><dd>{source.producer}</dd></>}
