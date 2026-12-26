@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import runpy
 from pathlib import Path
 import subprocess
 import tarfile
@@ -11,6 +12,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SLUG = "fixture-supports"
+STRICT = {"schema_version": "permissions/1",
+          "policy": {"overrides": {"private": False, "allow_unknown_aggregates": False}}}
 
 
 def sha(data):
@@ -34,13 +37,50 @@ def synthetic(case="pass"):
     bundle = provenance["bundle"]
     bundle["public_url"] = "https://example.org/files/results.tar.gz?download=1"
     table = b"illustration\n1\n"
+    assumed = case.startswith("assumed")
+    source_id = "synthetic/example"
+    members = [("sample.csv", table)]
+    if assumed:
+        decision = provenance["permission_decisions"][0]
+        credit = decision["source_credits"]["sources"][0]
+        notice = "License terms are unknown; this uncertainty is recorded for review."
+        credit.update(license_status="unknown", permission_assumption=notice)
+        credit.pop("license_url")
+        credit.pop("license_name")
+        page = page.replace(b"Placement: source_list", b"Placement: source_list\nPermission assumption: " + notice.encode())
+        page = page.split(b"License: Synthetic terms")[0]
+        terms = {"row_level": "unknown", "aggregate": "unknown", "terms_origin": "default_unknown", "evidence": []}
+        if case != "assumed aggregate only":
+            path = "panels/test.parquet"
+            provenance["permission_decisions"].append({"path": path, "parents": [path], "strict_disposition": "included"})
+        for entry in provenance["permission_decisions"]:
+            entry.update(assumed_sources=[source_id], sources={source_id: terms})
+        if case == "assumed missing evidence":
+            terms.pop("evidence")
+    grant = {"assumed": assumed, "source_id": source_id, "status": "unknown" if assumed else "allowed",
+             "rule_ids": [], "obligations": [], "reasons": []}
+    parents = []
+    for entry in provenance["permission_decisions"]:
+        row = entry["path"].startswith("panels/")
+        use = "narrative_figures" if entry["path"] == "findings.json" else "model_outputs"
+        parents.append({"path": entry["path"], "scope": "row_level" if row else "aggregate",
+                        "strict_disposition": "included", "sources": [source_id], "strict_use_decision": {
+                            "effective_action": "allow", "use": "original_redistribution" if row else use,
+                            "findings": [grant]}})
+    if case == "assumed wrong use":
+        parents[1]["strict_use_decision"]["use"] = "aggregates"
+    if case == "assumed denied":
+        parents[0]["strict_use_decision"]["effective_action"] = "withhold"
+    if case != "missing permissions":
+        permissions = json.dumps({**STRICT, "sources": entry["sources"], "artifacts": parents}).encode()
+        members.append(("permissions.json", permissions))
     manifest = json.dumps({
         "run_id": bundle["run_id"], "recipe_id": bundle["recipe_id"],
-        "files": [{"path": "sample.csv", "bytes": len(table), "sha256": sha(table)}],
+        "files": [{"path": name, "bytes": len(data), "sha256": sha(data)} for name, data in members],
     }).encode()
     archive = evidence / "results.tar.gz"
     with tarfile.open(archive, "x:gz") as stream:
-        for name, data in [("manifest.json", manifest), ("sample.csv", table),
+        for name, data in [("manifest.json", manifest), *members,
                            ("manifest.sha256", f"{sha(manifest)}  manifest.json\n".encode())]:
             member = tarfile.TarInfo("results/" + name)
             member.size = len(data)
@@ -84,6 +124,13 @@ def synthetic(case="pass"):
               "source_records": [{"source_id": "synthetic/example", "sha256": sha(table),
                                   "redistribution_status": "allowed",
                                   "terms_links": ["https://example.org/terms"]}]}
+    if assumed:
+        key = source_id + ":" + sha(table)
+        record["source_records"][0].update(record_id=key, terms_links=[], redistribution_status="unknown",
+                                            aggregate="unknown", row_level="unknown", terms_evidence=[])
+        record["warnings"] = [key + ": redistribution terms are unclear; the uncertainty is recorded as an assumption."]
+        if case == "assumed stale inventory":
+            record["source_records"][0]["sha256"] = sha(b"changed")
     if case == "missing link":
         record["source_records"][0]["terms_links"] = []
     if case == "missing hash":
@@ -104,6 +151,17 @@ def synthetic(case="pass"):
                         "unmapped_columns": [], "non_measure_columns": [],
                         "columns_by_source": {"synthetic/example": [
                             {"scope_allowed": True, "terms": terms, "column": "illustration"}]}})
+    if assumed:
+        for entry in entries:
+            entry["terms"].update(aggregate="unknown", row_level="unknown")
+            entry["permission_assumptions"] = [source_id]
+            entry["columns_by_source"][source_id][0]["permission_assumption"] = True
+            if entry["path"].startswith("findings/"):
+                entry["scope"] = "aggregate"
+        if case == "assumed hidden ban":
+            entries[0]["terms"]["row_level"] = "restricted"
+        if case == "assumed tampered":
+            entries[-1]["columns_by_source"][source_id][0].pop("permission_assumption")
     if case == "denied column":
         entries[0]["columns_by_source"]["synthetic/example"][0]["scope_allowed"] = False
     if case == "unmapped":
@@ -126,6 +184,46 @@ def synthetic(case="pass"):
 
 
 class ReleaseTerms(unittest.TestCase):
+    def test_assumption_requires_agreement_across_all_release_inputs(self):
+        for case, reason in {
+            "assumed": None, "assumed wrong use": "model use mismatch",
+            "assumed denied": "denied use", "assumed missing evidence": "permission for source",
+            "assumed stale inventory": "missing bound permission", "assumed hidden ban": "disallows",
+            "assumed tampered": "disallows",
+            "assumed aggregate only": "invalid permission assumptions",
+            "missing permissions": "missing or ambiguous permissions",
+        }.items():
+            with self.subTest(case=case):
+                result = subprocess.run(["node", "scripts/verify-packages.mjs"], cwd=ROOT,
+                                        env=synthetic(case), text=True, capture_output=True)
+                if reason:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(reason, result.stderr)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_reconstructable_mixed_panel_requires_original_use(self):
+        check = runpy.run_path(str(ROOT / "scripts/verify-release-terms.py"))["check_use_decisions"]
+        path = "panels/test.parquet"
+        terms = {"row_level": "unknown", "aggregate": "allowed"}
+        sources = {"vendor": terms, "public": {"aggregate": "allowed", "row_level": "allowed"}}
+        vendor = {"source_id": "vendor", "status": "unknown", "assumed": True}
+        public = {"source_id": "public", "status": "allowed", "assumed": False}
+        parent = {"path": path, "sources": list(sources), "scope": "row_level",
+                  "strict_disposition": "included", "transformations": ["reconstructable:vendor"],
+                  "strict_use_decision": {"use": "transformed_observations", "effective_action": "allow",
+                                          "findings": [vendor, public]}}
+        permissions = {**STRICT, "sources": sources, "artifacts": [parent]}
+        decisions = [{"path": path, "parents": [path], "sources": sources, "assumed_sources": ["vendor"]}]
+        with self.assertRaisesRegex(ValueError, "reconstructable"):
+            check(permissions, decisions)
+        parent["strict_additional_use_decisions"] = [
+            {"use": "original_redistribution", "effective_action": "allow", "findings": [vendor]}]
+        check(permissions, decisions)
+        terms["row_level"] = "restricted"
+        with self.assertRaisesRegex(ValueError, "conflicting"):
+            check(permissions, decisions)
+
     def test_passing_package(self):
         subprocess.run(["node", "scripts/verify-packages.mjs"], cwd=ROOT, env=synthetic(), check=True)
 

@@ -84,3 +84,18 @@ The synthetic input is associated with a change in the synthetic outcome.
 | fit | base | 120 | 20 | 0.42 | 0.30 |
 
 [Download the synthetic preview bundle](<https://example.org/synthetic-bundles/fixture-mixed>) (SHA-256 `9dee093158c1260248c263a9ffe7dc1fff1ec27e462306caba926aa926876afa`).
+
+## Dataset credits
+
+Copyable credits for the datasets contributing to this finding.
+
+### Synthetic observations
+
+Example Research Group. Synthetic observations, 2026 edition.
+
+Credit type: required.
+Modification notice: Values grouped for illustration.
+Placement: source_list
+Dataset: https://example.org/synthetic-observations
+Version: 2026
+License: Synthetic terms — https://example.org/synthetic-source-terms

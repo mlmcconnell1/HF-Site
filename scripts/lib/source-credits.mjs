@@ -1,0 +1,162 @@
+import { validatePublicUrl } from './public-download.mjs';
+
+const placements = new Set(['source_list', 'download_metadata', 'all_public_outputs', 'tables_and_figures']);
+const publicFields = new Set(['source_id', 'title', 'producer', 'distributor', 'version', 'vintage', 'access_date',
+  'credit', 'credit_type', 'modification_notice', 'placement', 'source_url', 'doi', 'license_url',
+  'license_name', 'license_version', 'license_status', 'permission_assumption']);
+
+function checkPublicText(text, slug) {
+  if (typeof text !== 'string' || !text.trim() ||
+      /[\x00-\x1f]|(?:^|\s)(?:~\/|\/(?:home|Users|tmp|private|mnt|var)\/|[a-z]:\\)|file:\/|(?:token|password|secret|api[_-]?key)\s*=/i.test(text)) {
+    fail(slug, 'invalid or private credit metadata');
+  }
+  for (const match of text.matchAll(/https?:\/\/[^\s<>]+/gi)) checkUrl(match[0], slug, 'embedded link');
+}
+
+function checkUrl(value, slug, field) {
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol) || /[\s\\]/.test(value) ||
+        [...url.searchParams.keys()].some(key => /token|sig(nature)?$|credential|secret|password|api[_-]?key|auth/i.test(key))) {
+      throw new Error();
+    }
+    // Old public source catalogs include HTTP citations. Never fetch these links.
+    url.protocol = 'https:';
+    validatePublicUrl(url);
+  } catch {
+    fail(slug, 'unsafe ' + field);
+  }
+}
+
+function record(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function fail(slug, message) {
+  throw new Error(`[${slug}] source credits: ${message}`);
+}
+
+export function validateSourceCredits(provenance, slug, markdown) {
+  const decisions = provenance?.permission_decisions;
+  if (!Array.isArray(decisions)) fail(slug, 'permission_decisions must be an array');
+  const groups = decisions.map((decision) => decision?.source_credits).filter((item) => item !== undefined);
+  if (groups.length === 0) fail(slug, 'missing source-credits/1 record. Regenerate the finding with current HHP-Lab from verified inputs.');
+  if (groups.length !== 1) fail(slug, 'expected exactly one source_credits record');
+  const credits = groups[0];
+  if (record(credits) && Object.keys(credits).some(key => !['schema_version', 'status', 'sources', 'warnings'].includes(key))) {
+    fail(slug, 'unsupported public credit field');
+  }
+  if (!record(credits) || credits.schema_version !== 'source-credits/1' || !['complete', 'partial'].includes(credits.status) || !Array.isArray(credits.sources) || !Array.isArray(credits.warnings)) {
+    fail(slug, 'invalid source-credits/1 record');
+  }
+  const artifacts = new Map((provenance.artifacts ?? []).map((item) => [item.path, item]));
+  const expected = new Map();
+  const add = (id, path) => {
+    if (!expected.has(id)) expected.set(id, new Set());
+    expected.get(id).add(path);
+  };
+  for (const decision of decisions) {
+    for (const sourceId of Object.keys(decision?.sources ?? {})) {
+      add(sourceId, 'index.md');
+      for (const artifact of provenance.artifacts ?? []) if (artifact.source_table === decision.path) add(sourceId, artifact.path);
+    }
+  }
+  for (const note of provenance.backing_notes ?? []) {
+    const resultPaths = new Set((note.investigation_records ?? []).flatMap((item) => (item.results ?? []).map((result) => `results/${result.table}.parquet`)));
+    for (const decision of decisions) if (resultPaths.has(decision.path)) {
+      for (const sourceId of Object.keys(decision.sources ?? {})) for (const path of [note.path, ...(note.assets ?? [])]) add(sourceId, path);
+    }
+  }
+  const embedded = embeddedCreditSection(markdown);
+  if (!embedded) fail(slug, 'embedded Dataset credits section is missing');
+  const blocks = embedded.replaceAll('\r\n', '\n').split(/^### /m).slice(1);
+  if (!expected.size || credits.sources.length !== expected.size) fail(slug, 'credit source set differs from contributing sources');
+  const warnings = new Set(credits.warnings);
+  const seen = new Set();
+  for (const [i, source] of credits.sources.entries()) {
+    if (!record(source) || typeof source.source_id !== 'string' || !source.source_id.trim()) fail(slug, `sources[${i}] has no source_id`);
+    if (seen.has(source.source_id)) fail(slug, `duplicate source_id ${source.source_id}`);
+    seen.add(source.source_id);
+    if (!expected.has(source.source_id)) fail(slug, 'unmapped credit source');
+    for (const field of ['source_url', 'license_url', 'doi']) {
+      if (source[field] !== undefined) checkUrl(source[field], slug, field);
+    }
+    for (const [field, value] of Object.entries(source)) {
+      if (field === 'artifacts') continue;
+      if (!publicFields.has(field)) fail(slug, 'unsupported public credit field');
+      checkPublicText(value, slug);
+    }
+    const statuses = decisions.flatMap(decision => {
+      const terms = decision.sources[source.source_id];
+      return terms ? [terms.aggregate, terms.row_level] : [];
+    });
+    const license = ['restricted', 'conditional', 'unknown', 'allowed'].find(status => statuses.includes(status));
+    if (!license || source.license_status !== license ||
+        (license === 'unknown') !== Boolean(source.permission_assumption)) {
+      fail(slug, 'credit conflicts with source terms or permission assumption');
+    }
+    for (const field of ['title', 'producer', 'source_url', 'license_name', 'license_url']) {
+      if (!source[field]) warnings.add(source.source_id + ' is missing ' + field);
+    }
+    if (typeof source.credit !== 'string' || !source.credit.trim()) fail(slug, `${source.source_id} has no credit text`);
+    if (!['required', 'requested', 'courtesy'].includes(source.credit_type)) fail(slug, `${source.source_id} has invalid credit_type`);
+    if (source.placement !== undefined && !placements.has(source.placement)) fail(slug, `${source.source_id} has invalid placement`);
+    if (source.credit_type === 'required' && !['source_list', 'download_metadata'].includes(source.placement)) {
+      fail(slug, 'unsupported required credit placement');
+    }
+    if (!Array.isArray(source.artifacts)) fail(slug, `${source.source_id} artifacts must be an array`);
+    const refs = new Set();
+    if (!source.version && !source.vintage) warnings.add(source.source_id + ' has no version or vintage');
+    for (const ref of source.artifacts) {
+      if (!record(ref) || Object.keys(ref).length !== 2) fail(slug, 'invalid artifact mapping fields');
+      if (!record(ref) || typeof ref.id !== 'string' || typeof ref.path !== 'string' || !ref.id.trim() || !ref.path.trim()) fail(slug, `${source.source_id} has an invalid artifact mapping`);
+      if (ref.id !== ref.path) fail(slug, `${source.source_id} artifact mapping id must equal path`);
+      if (refs.has(ref.path)) fail(slug, `${source.source_id} has a duplicate artifact mapping`);
+      refs.add(ref.path);
+      if (!artifacts.has(ref.path) && !Object.hasOwn(provenance.asset_sha256 ?? {}, ref.path)) fail(slug, `${source.source_id} maps to undeclared artifact ${ref.path}`);
+    }
+    const lines = blocks[i]?.split('\n') ?? [];
+    if (lines[0] !== (source.title ?? source.source_id) || lines[2] !== source.credit ||
+        !lines.includes('Credit type: ' + source.credit_type + '.')) fail(slug, 'missing or altered embedded credit');
+    for (const [field, label] of [['modification_notice', 'Modification notice'], ['placement', 'Placement'],
+      ['permission_assumption', 'Permission assumption'], ['source_url', 'Dataset'], ['doi', 'DOI'],
+      ['version', 'Version'], ['vintage', 'Vintage'], ['access_date', 'Accessed']]) {
+      if (source[field] && !lines.includes(label + ': ' + source[field])) fail(slug, 'missing or altered ' + label.toLowerCase());
+    }
+    const licenses = lines.filter(line => line.startsWith('License: '));
+    const label = [source.license_name || 'Terms', source.license_version].filter(Boolean).join(' ');
+    if (source.license_name || source.license_url) {
+      if (licenses.length !== 1 || licenses[0] !== 'License: ' + [label, source.license_url].filter(Boolean).join(' — ')) {
+        fail(slug, 'missing or altered license');
+      }
+    } else if (licenses.length) fail(slug, 'unexpected license');
+    const want = expected.get(source.source_id) ?? new Set();
+    if (JSON.stringify([...refs].sort()) !== JSON.stringify([...want].sort())) fail(slug, `${source.source_id} artifact mappings do not match all contributing page, artifact, and Backing Note paths`);
+  }
+  for (const sourceId of expected.keys()) if (!seen.has(sourceId)) fail(slug, `contributing source ${sourceId} is missing from source credits`);
+  if (blocks.length !== seen.size || /^## /m.test(embedded.slice(3))) fail(slug, 'unexpected section after Dataset credits');
+  for (const warning of warnings) checkPublicText(warning, slug);
+  return { ...credits, warnings: [...warnings] };
+}
+
+export function embeddedCreditSection(markdown) {
+  const match = /^## Dataset credits\s*$/m.exec(markdown);
+  return match ? markdown.slice(match.index) : '';
+}
+
+export function stripEmbeddedCreditSection(markdown) {
+  const match = /^## Dataset credits\s*$/m.exec(markdown);
+  return match ? markdown.slice(0, match.index).trimEnd() : markdown;
+}
+
+export function collectSourceCreditIndex(records) {
+  const index = new Map();
+  for (const { slug, title, credits } of records) for (const source of credits?.sources ?? []) {
+    const { artifacts, ...identity } = source;
+    const key = JSON.stringify(identity, Object.keys(identity).sort());
+    const entry = index.get(key) ?? { ...source, findings: [] };
+    if (!entry.findings.some((finding) => finding.slug === slug)) entry.findings.push({ slug, title, artifacts: source.artifacts });
+    index.set(key, entry);
+  }
+  return [...index.values()].sort((a, b) => a.source_id.localeCompare(b.source_id) || JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}

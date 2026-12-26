@@ -124,13 +124,41 @@
   "permission_decisions": [
     {
       "path": "findings.json",
+      "assumed_sources": [],
+      "source_credits": {
+        "schema_version": "source-credits/1",
+        "status": "complete",
+        "warnings": [],
+        "sources": [{
+          "source_id": "synthetic/example",
+          "title": "Synthetic observations",
+          "producer": "Example Research Group",
+          "version": "2026",
+          "source_url": "https://example.org/synthetic-observations",
+          "license_name": "Synthetic terms",
+          "license_url": "https://example.org/synthetic-source-terms",
+          "license_status": "allowed",
+          "credit": "Example Research Group. Synthetic observations, 2026 edition.",
+          "credit_type": "required",
+          "modification_notice": "Values grouped for illustration.",
+          "placement": "source_list",
+          "artifacts": [
+            {"id": "data/fixture-mixed-coefficients.csv", "path": "data/fixture-mixed-coefficients.csv"},
+            {"id": "data/fixture-mixed-estimates.csv", "path": "data/fixture-mixed-estimates.csv"},
+            {"id": "data/fixture-mixed-fit.csv", "path": "data/fixture-mixed-fit.csv"},
+            {"id": "data/fixture-mixed-variants.csv", "path": "data/fixture-mixed-variants.csv"},
+            {"id": "figures/fixture-mixed-estimates.svg", "path": "figures/fixture-mixed-estimates.svg"},
+            {"id": "index.md", "path": "index.md"}
+          ]
+        }]
+      },
       "strict_disposition": "included",
       "parents": [
         "findings.json"
       ],
       "sources": {
         "synthetic/example": {
-          "row_level": "unknown",
+          "row_level": "allowed",
           "aggregate": "allowed",
           "terms_origin": "catalog",
           "evidence": [
@@ -151,7 +179,7 @@
       ],
       "sources": {
         "synthetic/example": {
-          "row_level": "unknown",
+          "row_level": "allowed",
           "aggregate": "allowed",
           "terms_origin": "catalog",
           "evidence": [
@@ -172,7 +200,7 @@
       ],
       "sources": {
         "synthetic/example": {
-          "row_level": "unknown",
+          "row_level": "allowed",
           "aggregate": "allowed",
           "terms_origin": "catalog",
           "evidence": [
@@ -191,7 +219,7 @@
     "reasons": []
   },
   "asset_sha256": {
-    "index.md": "82991cd0e84289aa6b33b48e6c10d2de0f7dc4b77a8c900c8e29ea8cf2f8664a",
+    "index.md": "1e79819e57b1fc308312876a23aa87d2219dc2175db4682935404c127511f930",
     "figures/fixture-mixed-estimates.svg": "c3808bea56aa4d0be5f3ee3f7827145bb85bd5dee25270d032767952f526c56f",
     "data/fixture-mixed-estimates.csv": "00e78db8f7fb52bc024a6d5188d2695384fcf0baf05e3c184a3d800f317bc804",
     "data/fixture-mixed-coefficients.csv": "00e78db8f7fb52bc024a6d5188d2695384fcf0baf05e3c184a3d800f317bc804",

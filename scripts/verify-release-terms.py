@@ -26,7 +26,12 @@ def load(path):
         raise ValueError(f"{path.name} invalid JSON: {exc}") from exc
 
 
-def check_sources(directory, run_id):
+def identified(name):
+    return isinstance(name, str) and name and name == name.strip() and not re.match(
+        r"^(unknown($|[-:/])|unresolved|unmapped)", name, re.I)
+
+
+def check_sources(directory, run_id, assumed_sources):
     record = load(directory / "external-sources.json")
     label = f"{directory.name}/external-sources.json"
     require(record.get("schema_version") == "external-sources/1", f"{label} unsupported schema")
@@ -36,13 +41,24 @@ def check_sources(directory, run_id):
             f"{label} release identity mismatch for {run_id}")
     sources = record.get("source_records")
     require(isinstance(sources, list) and sources, f"{label} missing source records")
+    unknown = set()
     for source in sources:
         name = source.get("source_id")
         context = f"{label} source {name or '(unnamed)'}"
-        require(isinstance(name, str) and name.strip() and digest(source.get("sha256")),
+        require(identified(name) and digest(source.get("sha256")),
                 f"{context} missing source ID or invalid SHA-256")
-        links = source.get("terms_links")
-        require(isinstance(links, list) and links, f"{context} missing terms link")
+        links = source.get("terms_links", [])
+        assumed = source.get("redistribution_status") == "unknown"
+        if assumed:
+            # external-sources/1 reports uncertainty as a warning, not a grant.
+            key = f"{name}:{source['sha256']}"
+            require(name in assumed_sources and source.get("record_id") == key and
+                    all(source.get(scope) == "unknown" for scope in assumed_sources[name]) and
+                    isinstance(record.get("warnings"), list) and
+                    f"{key}: redistribution terms are unclear; the uncertainty is recorded as an assumption."
+                    in record.get("warnings", []), f"{context} missing bound permission assumption")
+            unknown.add(name)
+        require(isinstance(links, list) and (links or assumed), f"{context} missing terms link")
         for link in links:
             require(isinstance(link, str) and not re.search(r"\s", link), f"{context} invalid terms link")
             try:
@@ -53,11 +69,12 @@ def check_sources(directory, run_id):
             require(url.scheme in ("http", "https") and url.hostname and url.username is None,
                     f"{context} invalid terms link")
         # Restricted inputs may be cited. Actual distributed columns must pass at their scope.
-        require(source.get("redistribution_status") in ("allowed", "restricted"),
+        require(source.get("redistribution_status") in ("allowed", "restricted", "unknown"),
                 f"{context} unknown redistribution terms")
     require(record.get("status") == "complete" and record.get("incomplete_reasons") == []
             and record.get("unresolved_inputs") == [] and not (record.get("reference_review") or {}).get("hold"),
             f"{label} incomplete or held source inventory")
+    require(unknown == assumed_sources.keys(), f"{label} assumed source inventory mismatch")
 
 
 def inventory(root):
@@ -89,6 +106,7 @@ def check_archive(path, expected, tables):
     """Read members without extraction. Use the table layout of the expanded package audit."""
     seen = set()
     manifests = []
+    permissions = {}
     with tarfile.open(path, "r|gz") as archive:
         for item in archive:
             name = PurePosixPath(item.name)
@@ -98,17 +116,97 @@ def check_archive(path, expected, tables):
             if item.isdir():
                 continue
             require(item.isfile(), f"{path.name} unsupported member {item.name}")
-            if name.name == "manifest.json" or is_table(item.name):
+            if name.name in ("manifest.json", "permissions.json"):
+                require(item.size <= 32 * 1024 * 1024, f"{path.name} oversized metadata")
+                with archive.extractfile(item) as stream:
+                    data = stream.read()
+                if name.name == "manifest.json":
+                    manifests.append(hashlib.sha256(data).hexdigest())
+                    manifest = json.loads(data)
+                    parent = name.parent
+                else:
+                    permissions[name] = data
+            elif is_table(item.name):
                 with archive.extractfile(item) as stream:
                     sha = hashlib.file_digest(stream, "sha256").hexdigest()
-                if name.name == "manifest.json":
-                    manifests.append(sha)
-                else:
-                    key = f"expanded/{item.name}"
-                    require(key not in tables, f"{path.name} ambiguous audited path {key}")
-                    tables[key] = sha
+                key = f"expanded/{item.name}"
+                require(key not in tables, f"{path.name} ambiguous audited path {key}")
+                tables[key] = sha
             reject_other_archive(item.name)
     require(manifests == [expected], f"{path.name} manifest SHA-256 differs from provenance")
+    records = [entry for entry in manifest["files"] if entry["path"] == "permissions.json"]
+    require(len(records) == 1 and set(permissions) == {parent / "permissions.json"},
+            f"{path.name} missing or ambiguous permissions")
+    data = permissions[parent / "permissions.json"]
+    require(hashlib.sha256(data).hexdigest() == records[0]["sha256"],
+            f"{path.name} permission manifest mismatch")
+    return json.loads(data)
+
+
+def check_use_decisions(permissions, decisions):
+    """Reconcile the exported per-table grant with the immutable bundle, including secondary uses."""
+    overrides = permissions.get("policy", {}).get("overrides", {})
+    require(permissions.get("schema_version") == "permissions/1"
+            and overrides.get("private") is False and overrides.get("allow_unknown_aggregates") is False,
+            "Expected public strict permissions/1 without overrides")
+    parents = {item["path"]: item for item in permissions["artifacts"]}
+    require(len(parents) == len(permissions["artifacts"]), "Duplicate permission artifact")
+    for decision in decisions:
+        path = decision["path"]
+        matching = {name for name, item in parents.items() if name == path or path in item.get("companions", [])}
+        require(matching and matching == set(decision["parents"]) and len(matching) == len(decision["parents"]),
+                f"{path} missing or duplicate parent")
+        expected = set()
+        assumed = set()
+        for name in decision["parents"]:
+            item = parents[name]
+            require((name == path or path in item.get("companions", []))
+                    and item["strict_disposition"] == "included",
+                    f"{path} missing strict parent permission")
+            ids = set(item["sources"])
+            expected.update(ids)
+            scope = "row_level" if name.startswith(("samples/", "panels/")) else "aggregate"
+            require(item["scope"] == scope, f"{path} permission scope mismatch")
+            strict = item["strict_use_decision"]
+            use = strict["use"]
+            if name.startswith("samples/"):
+                require(use == "sample_membership", f"{name} sample use mismatch")
+            elif item.get("transformations"):
+                require(use == "transformed_observations", f"{name} derivative use mismatch")
+            elif scope == "row_level":
+                require(use == "original_redistribution", f"{name} row use mismatch")
+            elif name.startswith(("results/regression_", "results/model_", "results/bootstrap")):
+                require(use == "model_outputs", f"{name} model use mismatch")
+            elif name == "findings.json":
+                require(use == "narrative_figures", f"{name} finding use mismatch")
+            else:
+                require(use in ("aggregates", "model_outputs", "narrative_figures"),
+                        f"{name} aggregate use mismatch")
+            original = set()
+            for grant in [strict, *item.get("strict_additional_use_decisions", [])]:
+                findings = {f["source_id"]: f for f in grant["findings"]}
+                require(grant["effective_action"] == "allow" and findings
+                        and len(findings) == len(grant["findings"])
+                        and (findings.keys() == ids or (grant is not strict and findings.keys() <= ids)),
+                        f"{name} denied use or incomplete source lineage")
+                if grant["use"] == "original_redistribution":
+                    original.update(findings)
+                for source, finding in findings.items():
+                    terms = permissions["sources"][source]
+                    field = "row_level" if grant["use"] == "original_redistribution" else scope
+                    require(terms == decision["sources"][source]
+                            and terms[field] in ("allowed", "unknown")
+                            and finding["status"] in ("allowed", "unknown", "conditional_met")
+                            and finding["assumed"] is (finding["status"] == "unknown")
+                            and (terms[field] != "unknown" or finding["assumed"]),
+                            f"{name} conflicting use permission for {source}")
+                    if finding["assumed"]:
+                        assumed.add(source)
+            for tag in item.get("transformations", []):
+                if tag.startswith("reconstructable:"):
+                    require(tag.split(":", 1)[1] in original, f"{name} missing reconstructable source review")
+        require(expected == decision["sources"].keys() and assumed == set(decision.get("assumed_sources", [])),
+                f"{path} mismatched permission or assumption lineage")
 
 
 def reject_other_archive(name):
@@ -116,7 +214,7 @@ def reject_other_archive(name):
             f"{name} additional archive needs expanded audit coverage")
 
 
-def check_audit(report, tables):
+def check_audit(report, tables, assumptions_by_path, all_assumed):
     files = report.get("files")
     require(isinstance(files, list) and files and report.get("file_count") == len(files),
             "terms.json empty or inconsistent file count")
@@ -129,13 +227,25 @@ def check_audit(report, tables):
         require(scope in ("row_level", "aggregate"), f"terms.json {path} invalid scope")
         contributors = row.get("columns_by_source")
         require(isinstance(contributors, dict), f"terms.json {path} invalid source decisions")
+        assumptions = row.get("permission_assumptions", [])
+        require(isinstance(assumptions, list) and all(identified(s) for s in assumptions)
+                and len(assumptions) == len(set(assumptions)) and set(assumptions) <= contributors.keys()
+                and all(scope in all_assumed.get(source, ()) for source in assumptions),
+                f"terms.json {path} invalid permission assumptions")
+        if path in assumptions_by_path:
+            require(set(assumptions) == assumptions_by_path[path],
+                    f"terms.json {path} assumption differs from artifact")
         for source, columns in contributors.items():
-            require(source.strip() and isinstance(columns, list) and columns and all(
-                col.get("scope_allowed") is True and col.get("terms", {}).get(scope) == "allowed"
+            assumed = source in assumptions
+            require(identified(source) and isinstance(columns, list) and columns and all(
+                col.get("scope_allowed") is True and col.get("permission_assumption", False) is assumed
+                and col.get("terms", {}).get(scope) == ("unknown" if assumed else "allowed")
+                and isinstance(col.get("column"), str) and col["column"].strip()
                 for col in columns), f"terms.json {path} source {source} disallows {scope}")
         require(row["status"] == "pass" and row.get("unmapped_columns") == []
                 and (row["terms"] is None and not contributors
-                     or contributors and isinstance(row["terms"], dict) and row["terms"].get(scope) == "allowed"),
+                     or contributors and isinstance(row["terms"], dict)
+                     and row["terms"].get(scope) == ("unknown" if assumptions else "allowed")),
                 f"terms.json {path} failed or unmapped columns: {row.get('unmapped_columns')}")
     require(report.get("status") == "pass" and report.get("exit_code") == 0 and report.get("errors") == [],
             "terms.json package audit did not pass")
@@ -176,26 +286,46 @@ def verify(snapshot, release, reports):
         require(len(actual) == len(plan[key]) == len({entry["path"] for entry in plan[key]}),
                 f"{key} file inventory differs from plan.json")
     archives = {}
+    archive_decisions = {}
+    assumptions_by_path = {}
+    all_assumed = {}
     for package in sorted(snapshot.iterdir()):
         if not package.is_dir():
             continue
         slug = package.name
-        bundle = load(package / "provenance.json").get("bundle")
+        provenance = load(package / "provenance.json")
+        bundle = provenance.get("bundle")
         if bundle is None:  # The JS package verifier requires notice-only provenance for withdrawals.
             continue
-        check_sources(review / slug, bundle["run_id"])
+        decisions = provenance["permission_decisions"]
+        by_table = {}
+        assumed_sources = {}
+        for decision in decisions:
+            path = decision["path"]
+            scope = "row_level" if path.startswith(("panels/", "samples/")) else "aggregate"
+            by_table[path] = set(decision.get("assumed_sources", []))
+            for source in by_table[path]:
+                assumed_sources.setdefault(source, set()).add(scope)
+        check_sources(review / slug, bundle["run_id"], assumed_sources)
+        for source, scopes in assumed_sources.items():
+            all_assumed.setdefault(source, set()).update(scopes)
+        for artifact in provenance["artifacts"]:
+            assumptions_by_path[f"findings/{slug}/{artifact['path']}"] = by_table[artifact["source_table"]]
         basename = unquote(urlsplit(bundle["public_url"] or "").path.rsplit("/", 1)[-1])
         candidates = [name for name in files if PurePosixPath(name).name == basename]
         require(len(candidates) == 1, f"{slug} missing or ambiguous evidence archive {basename}")
         name = candidates[0]
+        archive_decisions.setdefault(name, []).append(decisions)
         require(archives.setdefault(name, bundle["manifest_sha256"]) == bundle["manifest_sha256"],
                 f"{slug} inconsistent manifest for {name}")
     for name in files:
         if name in archives:
-            check_archive(evidence / name, archives[name], tables)
+            permissions = check_archive(evidence / name, archives[name], tables)
+            for decisions in archive_decisions[name]:
+                check_use_decisions(permissions, decisions)
         else:
             reject_other_archive(name)
-    check_audit(load(review / "terms.json"), tables)
+    check_audit(load(review / "terms.json"), tables, assumptions_by_path, all_assumed)
 
 
 if __name__ == "__main__":

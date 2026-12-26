@@ -579,10 +579,22 @@ HF-Publish owns redistribution policy in the “Package data” section of
 `PUBLICATION-STANDARD.md`. For each exported CSV and SVG, the verifier
 matches its `source_table` to exactly one `permission_decisions[].path`
 in provenance. The decision must include the table under strict distribution,
-identify its parents and list reviewed sources. Each contributor must allow
-aggregate use and supply catalog or registry evidence with a terms URL,
-review date and scope. These checks cover the publisher's aggregate exports.
-They do not clear raw rows or external downloads.
+identify its parents and list contributors. Express permission requires
+reviewed terms evidence. An identified source with unknown terms may lack
+a terms URL only with an explicit evidence array and a recorded assumption
+for the distributed use. HF-Site compares the provenance with the archived
+`permissions/1` strict decisions, including secondary uses, and rejects
+private overrides. A grant for aggregates cannot clear row-level use.
+Reconstructable derivatives also require the original redistribution decision.
+HF-Publish must accept the same use before any release.
+
+Each active candidate carries a `source-credits/1` record. Regenerate older
+exports from verified inputs in HHP-Lab. The verifier checks the embedded
+credit text, modification notices, assumptions, links and mappings to
+findings, data, figures and Backing Notes. Missing optional metadata produces
+warnings. The finding renders one structured credit section and links to
+applicable download credits while retaining the approved file bytes. The
+source index groups matching records and links back to each finding.
 
 Content builds and the package verification CLI also check the private
 review records for every non-retracted finding. HF-Site reads HF-Publish's
@@ -596,7 +608,9 @@ the reviewer or authorize publication.
 
 The source record must be complete under `external-sources/1`, with a
 release ID matching the run, a source manifest digest, and a SHA-256 and
-terms links for each source. The source manifest and results bundle
+terms links for expressly permitted sources. Unknown terms require the
+source-specific inventory warning and matching assumptions in the audited
+columns for the relevant scope. The source manifest and results bundle
 manifest identify different inputs. HF-Site checks the bundle manifest
 against provenance and the exact archive bytes against the plan.
 
@@ -615,6 +629,15 @@ additional `target` of `preview` or `production`. The gate compares the
 artifact digest and previous deployment pointer, checks staged assets and
 requires anonymous HTTPS downloads of the approved evidence, including
 linked replay files. Offline review makes no live download claims.
+
+Review retains a private copy of the fingerprinted assets with the release
+identity and site revision. Production rollback selects a retained review
+with `HF_SITE_ROLLBACK_REVIEW`, verifies its identity in deployment history
+and requires a separate rollback authorization against the current pointer.
+After upload the site checks the Worker version, public response bytes,
+status and security headers. A successful check produces a private receipt
+and authorization for HF-Publish, which owns deployment history and the
+current pointer. Dry runs and failed checks produce no success receipt.
 
 Synthetic fixtures, empty collections and notice-only collections need no
 private reports. Isolated draft previews and the offline rehearsal retain

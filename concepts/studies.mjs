@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { readDesignTrial, runVerification } from '../scripts/lib/package-assets.mjs';
+import { readDesignTrial } from '../scripts/lib/package-assets.mjs';
 
 const drafts = [
   {
@@ -33,11 +33,12 @@ const drafts = [
 ];
 
 async function shelteredStudy(directory) {
-  const records = await runVerification({root:process.cwd(),source:'content',directory});
   const id = 'sheltered-count-same-year';
+  const hash = '899dbe25d8f3b38143c21f40fa00557425aefd574176d8c96a4a7b909220e36d';
+  const records = await readDesignTrial(directory, new Map([[id, hash]]));
   const record = records.find(r => r.slug === id);
-  const bytes = record?.verifiedFiles.get('index.md');
-  if (!bytes || createHash('sha256').update(bytes).digest('hex') !== '899dbe25d8f3b38143c21f40fa00557425aefd574176d8c96a4a7b909220e36d') {
+  const bytes = record?.text;
+  if (!bytes || createHash('sha256').update(bytes).digest('hex') !== hash) {
     throw new Error('Expected the reviewed December 13 sheltered-count same-year draft');
   }
   const {question,history,reproducibility,published_at} = record.frontmatter;

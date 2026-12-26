@@ -1,0 +1,29 @@
+---
+export interface Props {
+  source: Record<string, string>;
+}
+const { source } = Astro.props;
+const license = [source.license_name, source.license_version].filter(Boolean).join(' ');
+---
+<h3>{source.title ?? source.source_id}</h3>
+<p>{source.credit}</p>
+{source.modification_notice && <p>Modification notice: {source.modification_notice}</p>}
+{source.permission_assumption && <p><strong>Permission assumption</strong> — {source.permission_assumption}</p>}
+<dl>
+  <dt>Credit type</dt><dd>{source.credit_type}</dd>
+  {source.producer && <><dt>Producer</dt><dd>{source.producer}</dd></>}
+  {source.distributor && <><dt>Distributor</dt><dd>{source.distributor}</dd></>}
+  {source.version && <><dt>Version</dt><dd>{source.version}</dd></>}
+  {source.vintage && <><dt>Vintage</dt><dd>{source.vintage}</dd></>}
+  {source.access_date && <><dt>Accessed</dt><dd>{source.access_date}</dd></>}
+  {source.source_url && <><dt>Dataset</dt><dd><a href={source.source_url}>{source.source_url}</a></dd></>}
+  {source.doi && <><dt>DOI</dt><dd><a href={source.doi}>{source.doi}</a></dd></>}
+  {(license || source.license_url) && <><dt>License</dt><dd>{source.license_url
+    ? <a href={source.license_url}>{license || 'Terms'}</a> : license}</dd></>}
+</dl>
+<style>
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35rem 1rem; }
+  dt { font-weight: 600; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  p { overflow-wrap: anywhere; }
+</style>

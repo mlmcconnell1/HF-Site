@@ -16,7 +16,8 @@ Track the decision and rollout in `homelessness-facts-public-evidence-q36`.
 | --- | --- |
 | Public explanation, source links, approved tables, figures and provenance | Stable finding page and relative asset URLs on HF-Site. |
 | Approved results bundles, analysis inputs, technical supplements and replay code | One versioned Zenodo record per coherent release. Cite the specific version DOI and link each exact file separately. Related findings may share an archive. |
-| Restricted or unknown-rights inputs and derivatives | Keep private. Publish a permitted source description, acquisition instructions, version, checksums where allowed and an explanation of the limits on reproduction. |
+| Restricted inputs, unmet conditions or missing use decisions | Keep private. Publish a permitted source description, acquisition instructions, version, checksums where allowed and an explanation of the limits on reproduction. |
+| Identified sources with unclear terms | Require the recorded HHP-Lab assumption for the exact source, use and distributed artifact, matching audit evidence and HF-Publish acceptance. Show the uncertainty in dataset credits. An aggregate decision cannot clear row-level data. |
 | Approval documents, private paths, credentials and internal work products | Keep in the private release process. Use an explicit public file list. |
 
 [Zenodo uploads](https://help.zenodo.org/docs/deposit/create-new-upload/)

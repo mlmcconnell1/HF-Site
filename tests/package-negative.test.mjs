@@ -22,6 +22,13 @@ async function scratchPackage(slug = 'fixture-supports') {
 }
 
 for (const [description, change, reason] of [
+  ['forged assumption', (_, row) => { row.assumed_sources = ['synthetic/example']; }, /source synthetic/],
+  ['unknown contributor', (_, row) => { row.assumed_sources = ['not-in-source-map']; }, /assumption lineage/],
+  ['unnamed contributor', (_, row, terms) => { row.sources['unknown-artifact'] = terms; }, /source unknown-artifact/],
+  ['missing evidence array', (_, row, terms) => {
+    row.assumed_sources = ['synthetic/example'];
+    Object.assign(terms, { aggregate: 'unknown', evidence: undefined });
+  }, /source synthetic/],
   ['missing decision', (rows, row) => rows.splice(rows.indexOf(row), 1), /exactly one permission decision/],
   ['duplicate decision', (rows, row) => rows.push(row), /exactly one permission decision/],
   ['private disposition', (_, row) => { row.strict_disposition = 'included_private'; }, /included permission/],

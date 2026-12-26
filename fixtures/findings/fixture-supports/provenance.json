@@ -124,13 +124,41 @@
   "permission_decisions": [
     {
       "path": "findings.json",
+      "assumed_sources": [],
+      "source_credits": {
+        "schema_version": "source-credits/1",
+        "status": "complete",
+        "warnings": [],
+        "sources": [{
+          "source_id": "synthetic/example",
+          "title": "Synthetic observations",
+          "producer": "Example Research Group",
+          "version": "2026",
+          "source_url": "https://example.org/synthetic-observations",
+          "license_name": "Synthetic terms",
+          "license_url": "https://example.org/synthetic-source-terms",
+          "license_status": "allowed",
+          "credit": "Example Research Group. Synthetic observations, 2026 edition.",
+          "credit_type": "required",
+          "modification_notice": "Values grouped for illustration.",
+          "placement": "source_list",
+          "artifacts": [
+            {"id": "data/fixture-supports-coefficients.csv", "path": "data/fixture-supports-coefficients.csv"},
+            {"id": "data/fixture-supports-estimates.csv", "path": "data/fixture-supports-estimates.csv"},
+            {"id": "data/fixture-supports-fit.csv", "path": "data/fixture-supports-fit.csv"},
+            {"id": "data/fixture-supports-variants.csv", "path": "data/fixture-supports-variants.csv"},
+            {"id": "figures/fixture-supports-estimates.svg", "path": "figures/fixture-supports-estimates.svg"},
+            {"id": "index.md", "path": "index.md"}
+          ]
+        }]
+      },
       "strict_disposition": "included",
       "parents": [
         "findings.json"
       ],
       "sources": {
         "synthetic/example": {
-          "row_level": "unknown",
+          "row_level": "allowed",
           "aggregate": "allowed",
           "terms_origin": "catalog",
           "evidence": [
@@ -151,7 +179,7 @@
       ],
       "sources": {
         "synthetic/example": {
-          "row_level": "unknown",
+          "row_level": "allowed",
           "aggregate": "allowed",
           "terms_origin": "catalog",
           "evidence": [
@@ -172,7 +200,7 @@
       ],
       "sources": {
         "synthetic/example": {
-          "row_level": "unknown",
+          "row_level": "allowed",
           "aggregate": "allowed",
           "terms_origin": "catalog",
           "evidence": [
@@ -191,7 +219,7 @@
     "reasons": []
   },
   "asset_sha256": {
-    "index.md": "bcf467c927de7737d2aeb0a3d2dcba9dd69ae3a9835ac98b00d7a945c3b291e4",
+    "index.md": "6d92141353967eff7a1c079da74cfc7902b5f705a54bd15bdff3c7eb9cb6504a",
     "figures/fixture-supports-estimates.svg": "c3808bea56aa4d0be5f3ee3f7827145bb85bd5dee25270d032767952f526c56f",
     "data/fixture-supports-estimates.csv": "00e78db8f7fb52bc024a6d5188d2695384fcf0baf05e3c184a3d800f317bc804",
     "data/fixture-supports-coefficients.csv": "00e78db8f7fb52bc024a6d5188d2695384fcf0baf05e3c184a3d800f317bc804",

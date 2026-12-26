@@ -7,6 +7,7 @@ import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 import { runVerification } from './package-assets.mjs';
 import { verifiedBackingNoteAssets } from './backing-note-assets.mjs';
+import { checkRollbackSelection, deploymentHistory } from './deployment.mjs';
 import { validatePublicUrl, verifyDownload } from './public-download.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -22,7 +23,9 @@ export function frozenRelease(directory, manifestDigest) {
   }
   const workflow = resolve(root, '../HF-Publish/release_workflow.py');
   const release = dirname(directory);
-  const result = JSON.parse(execFileSync('python3', ['-B', workflow, 'verify', '--release-dir', release,
+  const toolkit = resolve(root, '../HHP-Lab/.venv/bin/python');
+  const python = process.env.HF_PUBLISH_PYTHON || (existsSync(toolkit) ? toolkit : 'python3');
+  const result = JSON.parse(execFileSync(python, ['-B', workflow, 'verify', '--release-dir', release,
     '--manifest-sha256', manifestDigest, '--json'], { encoding: 'utf8' }));
   if (result.findings_dir !== directory || result.manifest_sha256 !== manifestDigest) {
     throw new Error('Frozen release path or digest mismatch');
@@ -30,9 +33,9 @@ export function frozenRelease(directory, manifestDigest) {
   return { directory, manifest_sha256: manifestDigest, release_id: result.release_id, site_revision: revision() };
 }
 
-export function checkAuthorization(auth, review, previous) {
+export function checkAuthorization(auth, review, previous, action = 'deploy') {
   const timestamp = auth?.authorized_at;
-  if (auth?.decision !== 'authorize' || auth.action !== 'deploy' || auth.target !== review.target ||
+  if (auth?.decision !== 'authorize' || auth.action !== action || auth.target !== review.target ||
       typeof auth.authorized_by !== 'string' || !auth.authorized_by.trim() ||
       typeof timestamp !== 'string' || !/(Z|[+-]\d\d:\d\d)$/.test(timestamp) ||
       !Number.isFinite(Date.parse(timestamp)) || Date.parse(timestamp) > Date.now() ||
@@ -150,7 +153,7 @@ export function checkStagedAssets(upload, packages) {
   }
 }
 
-export async function verifyWorkerUpload(review, upload, authorizationFile) {
+export async function verifyWorkerUpload(review, upload, authorizationFile, action = 'deploy') {
   const index = join(upload, 'findings-index.json');
   const fixtureIndex = join(root, 'fixtures/findings/findings-index.json');
   if (review.source === 'fixtures') {
@@ -171,16 +174,21 @@ export async function verifyWorkerUpload(review, upload, authorizationFile) {
     if (marker && !marker.isFile()) throw new Error('Unsafe deployment pointer');
     const pointer = marker ? readFileSync(current) : null;
     const previous = pointer ? hash(pointer) : null;
-    checkAuthorization(json(authorizationFile), review, previous);
+    const authorization = json(authorizationFile);
+    checkAuthorization(authorization, review, previous, action);
+    const history = deploymentHistory(dirname(release));
+    if (action === 'rollback') checkRollbackSelection(review, history);
     const versions = json(join(release, 'versions.json'));
-    if (versions.request.current_sha256 !== previous ||
-        versions.parent_release_id !== (pointer ? JSON.parse(pointer).release_id : null)) {
+    if (action !== 'rollback' && (versions.request.current_sha256 !== previous ||
+        versions.parent_release_id !== (pointer ? JSON.parse(pointer).release_id : null))) {
       throw new Error('Release was frozen against a different deployment');
     }
+    return authorization;
   };
   authorize();
   const verified = frozenRelease(directory, manifest_sha256);
-  if (verified.release_id !== review.release.release_id || verified.site_revision !== review.release.site_revision ||
+  if (verified.release_id !== review.release.release_id ||
+      (action !== 'rollback' && verified.site_revision !== review.release.site_revision) ||
       !readFileSync(index).equals(readFileSync(join(directory, 'findings-index.json')))) {
     throw new Error('Review no longer matches the release or site revision');
   }
@@ -194,5 +202,5 @@ export async function verifyWorkerUpload(review, upload, authorizationFile) {
   if (frozenRelease(directory, manifest_sha256).site_revision !== verified.site_revision) {
     throw new Error('Site revision changed during verification');
   }
-  authorize();
+  return authorize();
 }

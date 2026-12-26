@@ -2,9 +2,21 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { collectPublicSources, httpEvidenceUrl } from '../../lib/site-routes';
+import { collectSourceCreditIndex } from '../../../scripts/lib/source-credits.mjs';
+import DatasetCredit from '../../components/DatasetCredit.astro';
+import { runVerification } from '../../../scripts/lib/package-assets.mjs';
 
 const entries = await getCollection('findings');
 const sources = await collectPublicSources(entries);
+const packages = await runVerification({
+  root: process.cwd(), source: process.env.FINDINGS_SOURCE === 'fixtures' ? 'fixtures' : 'content',
+  directory: process.env.FINDINGS_DIR,
+});
+type CreditFinding = { slug: string; title: string; artifacts: { path: string }[] };
+const creditRecords = packages.map(({ slug, frontmatter, sourceCredits }) => ({
+  slug, title: frontmatter.title, credits: sourceCredits,
+}));
+const sourceCredits = collectSourceCreditIndex(creditRecords);
 const differing = (source: (typeof sources)[number], key: 'row_level' | 'aggregate' | 'terms_origin') =>
   new Set(source.terms.map((term) => term[key])).size > 1;
 ---
@@ -16,6 +28,19 @@ const differing = (source: (typeof sources)[number], key: 'row_level' | 'aggrega
       <h1>Data sources</h1>
       <p class="listing-heading__intro">This index brings together the source terms and public evidence recorded for published findings. Terms are shown as recorded for the specific result artifacts they cover; different terms for one source are kept visible.</p>
     </header>
+    {sourceCredits.length > 0 && <section class="credit-index" aria-labelledby="credit-index-title">
+      <h2 id="credit-index-title">Dataset credits</h2>
+      {sourceCredits.map((source) => <article class="generated-record">
+        <DatasetCredit source={source} />
+        <h4>Findings</h4>
+        <ul>{source.findings.map((finding: CreditFinding) => <li>
+          <a href={`/findings/${finding.slug}/`}>{finding.title}</a>
+          <details><summary>Files using this dataset</summary>
+            <ul>{finding.artifacts.map(({ path }) => <li><code>{path}</code></li>)}</ul>
+          </details>
+        </li>)}</ul>
+      </article>)}
+    </section>}
     {sources.length ? (
       <div class="generated-list">
         {sources.map((source) => (

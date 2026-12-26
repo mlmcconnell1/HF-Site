@@ -9,10 +9,13 @@ import VerdictToken from '../../components/VerdictToken.astro';
 import { getVerdict } from '../../lib/verdicts';
 import { renderPublicationMarkdown } from '../../lib/markdown';
 import { canonicalOrigin } from '../../lib/site-routes';
+import { stripEmbeddedCreditSection } from '../../../scripts/lib/source-credits.mjs';
+import DatasetCredit from '../../components/DatasetCredit.astro';
 // @ts-ignore The package verifier is a build-time ESM helper shared with the asset hooks.
 import { getFigureMetadata, runVerification } from '../../../scripts/lib/package-assets.mjs';
 
 type FindingEntry = CollectionEntry<'findings'>;
+type Credit = Record<string, string>;
 type PackageRecord = Awaited<ReturnType<typeof runVerification>>[number];
 
 export async function getStaticPaths() {
@@ -70,7 +73,7 @@ const statuses = !isRetracted ? [
   ['Reproducibility', data.reproducibility],
 ] as const : [];
 
-const rendered = isRetracted ? null : await renderPublicationMarkdown(finding.body ?? '', {
+const rendered = isRetracted ? null : await renderPublicationMarkdown(stripEmbeddedCreditSection(finding.body ?? ''), {
   slug: data.slug,
   artifacts: record.provenance.artifacts.filter((item: { path: string; csv_path?: string }) => item.path.endsWith('.svg')).map((item: { path: string; csv_path: string; row_filter: { finding_id: string } }) => ({ path: item.path, csvPath: item.csv_path, findingId: item.row_filter.finding_id })),
   declaredDataPaths: Object.keys(record.provenance.asset_sha256).filter((path) => path.startsWith('data/')),
@@ -98,6 +101,8 @@ const researchHtml = rendered?.researchHtml ?? '';
 const currentUrl = new URL(`/findings/${data.slug}/`, canonicalOrigin()).toString();
 const doi = !isRetracted ? record.provenance.bundle.doi : null;
 const bundle = !isRetracted ? record.provenance.bundle : null;
+const sourceCredits = !isRetracted ? record.sourceCredits : null;
+for (const warning of sourceCredits?.warnings ?? []) console.warn(`[${data.slug}] source credits: ${warning}`);
 const csvArtifacts = !isRetracted ? record.provenance.artifacts.filter((artifact: { path: string }) => artifact.path.startsWith('data/') && artifact.path.endsWith('.csv')) : [];
 for (const warning of rendered?.warnings ?? []) console.warn(warning);
 ---
@@ -166,6 +171,13 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
       <>
         {narrativeHtml && <section class="finding-narrative" set:html={narrativeHtml} />}
         {caveatHtml && <section class="finding-caveat" set:html={caveatHtml} />}
+        {sourceCredits && sourceCredits.sources.length > 0 && <section class="dataset-credits" aria-labelledby="dataset-credits-title">
+          <h2 id="dataset-credits-title">Dataset credits</h2>
+          <p>Credits supplied with the published research package.</p>
+          {sourceCredits.sources.map((source: Credit, i: number) => <section class="dataset-credit" id={`dataset-credit-${i}`}>
+            <DatasetCredit source={source} />
+          </section>)}
+        </section>}
         {data.findings.filter((item) => item.base_verdict === 'inconclusive' && item.compatible_with?.length).map((item) => (
           <p class="compatible-values"><strong>{item.id}:</strong> The published result is compatible with the supplied reference values: {item.compatible_with!.join(', ')}.</p>
         ))}
@@ -195,9 +207,14 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
             <h2 id="artifacts-title">Evidence files</h2>
             {csvArtifacts.length > 0 ? (
               <ul>{csvArtifacts.map((artifact: { path: string; source_table: string }) => (
-                <li><a href={`/findings/${data.slug}/${artifact.path}`}>{artifact.path.split('/').at(-1)} (CSV)</a><span>Source table: {artifact.source_table}</span></li>
+                <li><a href={`/findings/${data.slug}/${artifact.path}`}>{artifact.path.split('/').at(-1)} (CSV)</a><span>Source table: {artifact.source_table}</span>
+                  {sourceCredits?.sources.map((source: { placement?: string; source_id: string; artifacts: { path: string }[] }, i: number) =>
+                    source.placement === 'download_metadata' && source.artifacts.some(ref => ref.path === artifact.path) &&
+                    <span><a href={`#dataset-credit-${i}`}>Credit for {source.source_id}</a></span>)}
+                </li>
               ))}</ul>
             ) : <p>No downloadable CSV artifacts are supplied with this publication.</p>}
+            {sourceCredits && <p><a href="#dataset-credits-title">Dataset credits and modification notices</a></p>}
             <p><a href={`/findings/${data.slug}/provenance.json`}>View verified publication provenance (JSON)</a></p>
             <p><a href="/sources/">Review source terms and attribution</a></p>
           </section>

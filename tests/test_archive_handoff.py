@@ -4,10 +4,12 @@ import hashlib
 import importlib.util
 import io
 import json
+import sys
 import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT.parent / "HF-Publish" / "release_workflow.py"
@@ -16,7 +18,8 @@ WORKFLOW = ROOT.parent / "HF-Publish" / "release_workflow.py"
 def load_module(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with patch.object(sys, "path", [str(path.parent), *sys.path]):
+        spec.loader.exec_module(module)
     return module
 
 
@@ -62,7 +65,9 @@ class ArchiveHandoff(unittest.TestCase):
                 (finding / "provenance.json").write_text(json.dumps(provenance))
                 issues = publisher.release_blockers(folder, folder, [slug], [{"path": archive.name}])
                 if slug == "filename":
-                    self.assertEqual(issues, [])
+                    # The filename resolves to the pilot archive. These historical
+                    # transport fixtures predate the mandatory use record.
+                    self.assertEqual(issues, ["Bundle must contain exactly one regular permissions.json"])
                 else:
                     self.assertEqual(len(issues), 1)
                     self.assertIn("missing or ambiguous: content", issues[0])

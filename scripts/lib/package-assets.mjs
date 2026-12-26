@@ -11,6 +11,7 @@ import { parseAllDocuments } from 'yaml';
 import { resolveFindingsDirectory } from '../source-mode.mjs';
 import { defaultVerdictSentences } from '../../src/lib/verdicts.ts';
 import { verifiedBackingNoteAssets } from './backing-note-assets.mjs';
+import { validateSourceCredits } from './source-credits.mjs';
 
 const digestPattern = /^[a-f0-9]{64}$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -241,10 +242,25 @@ function verifyArtifactTerms(slug, artifact, decisions) {
   if (!sources || typeof sources !== 'object' || Array.isArray(sources) || !Object.keys(sources).length) {
     fail(slug, `${label} lacks source permissions`);
   }
+  const assumptions = decision.assumed_sources === undefined ? [] : decision.assumed_sources;
+  if (!Array.isArray(assumptions) || new Set(assumptions).size !== assumptions.length ||
+      assumptions.some(id => typeof id !== 'string' || !Object.hasOwn(sources, id))) {
+    fail(slug, `${label} has invalid assumption lineage`);
+  }
+  const scope = /^(panels|samples)\//.test(decision.path) ? 'row_level' : 'aggregate';
   for (const [source, terms] of Object.entries(sources)) {
-    if (!source.trim() || terms?.aggregate !== 'allowed' || !['registry', 'catalog'].includes(terms.terms_origin)
-      || !Array.isArray(terms.evidence) || !terms.evidence.length || !terms.evidence.every(reviewedTerms)) {
-      fail(slug, `${label} lacks reviewed aggregate permission for source ${source || '(unnamed)'}`);
+    const assumed = assumptions.includes(source);
+    const identified = source.trim() === source && source.length > 0 &&
+      !/^(?:unknown(?:$|[-:/])|unresolved|unmapped)/i.test(source);
+    const evidence = terms?.evidence;
+    const validEvidence = Array.isArray(evidence) && evidence.every(reviewedTerms);
+    const knownOrigin = ['registry', 'catalog'].includes(terms?.terms_origin);
+    const permitted = assumed
+      ? terms?.[scope] === 'unknown' && (knownOrigin || terms.terms_origin === 'default_unknown') &&
+        validEvidence
+      : terms?.[scope] === 'allowed' && knownOrigin && validEvidence && evidence.length > 0;
+    if (!identified || !permitted || !['allowed', 'restricted', 'unknown'].includes(terms?.row_level)) {
+      fail(slug, `${label} lacks reviewed ${scope} permission for source ${source || '(unnamed)'}`);
     }
   }
 }
@@ -330,6 +346,11 @@ function validateProvenance(provenance, slug, actualFiles) {
     if (artifact.strict_disposition !== 'included') fail(slug, `artifact ${path} is not declared included`);
     verifyArtifactTerms(slug, artifact, provenance.permission_decisions);
   }
+  // Decisions may also cover narrative claims, input panels and sample membership.
+  for (const decision of provenance.permission_decisions ?? []) {
+    if (typeof decision?.path !== 'string' || !decision.path.trim()) fail(slug, 'missing permission decision path');
+    verifyArtifactTerms(slug, { path: 'index.md', source_table: decision.path }, provenance.permission_decisions);
+  }
   for (const artifact of svgRecords) {
     if (!seen.has(artifact.csv_path)) fail(slug, `SVG artifact ${artifact.path} csv_path ${artifact.csv_path} has no matching data artifact record`);
   }
@@ -338,7 +359,7 @@ function validateProvenance(provenance, slug, actualFiles) {
   return { artifacts, svgRecords, declared };
 }
 
-async function verifyPackage(root, directory, slug, reviewedDrafts) {
+async function verifyPackage(root, directory, slug, reviewedDrafts, source) {
   if (!slugPattern.test(slug)) fail(slug, 'package directory is not a canonical slug');
   const packageRoot = resolve(root, slug);
   await rejectSymlinkAncestors(directory, packageRoot, 'package path', slug);
@@ -384,7 +405,10 @@ async function verifyPackage(root, directory, slug, reviewedDrafts) {
     }
   }
   validateMarkdown(body, slug, assets, files, values);
-  return { slug, directory: packageRoot, provenance, frontmatter: values, svgMetadata: metadata, provenanceDigest: digest(provenanceBytes), verifiedFiles };
+  const hasCredits = provenance.permission_decisions?.some(d => d.source_credits !== undefined);
+  const sourceCredits = values.status !== 'retracted' && (hasCredits || (source === 'content' && !reviewedDrafts))
+    ? validateSourceCredits(provenance, slug, body) : null;
+  return { slug, directory: packageRoot, provenance, sourceCredits, frontmatter: values, svgMetadata: metadata, provenanceDigest: digest(provenanceBytes), verifiedFiles };
 }
 
 function validateMarkdown(body, slug, assets, files, frontmatter) {
@@ -467,7 +491,7 @@ async function verifyCatalog({ root, source, directory }, reviewedDrafts = undef
   const unexpected = entries.filter((entry) => !entry.isDirectory() && !['findings-index.json', '.gitkeep'].includes(entry.name));
   if (unexpected.length) throw new Error(`${sourceLabel} contains unexpected file(s): ${unexpected.map((entry) => entry.name).join(', ')}`);
   const packages = [];
-  for (const name of names) packages.push(await verifyPackage(sourceRoot, sourceRoot, name, reviewedDrafts));
+  for (const name of names) packages.push(await verifyPackage(sourceRoot, sourceRoot, name, reviewedDrafts, source));
   const indexInfo = await lstat(indexPath).catch(() => null);
   if (indexInfo && (!indexInfo.isFile() || indexInfo.isSymbolicLink())) throw new Error(`${indexLabel} must be a regular file`);
   let indexBytes;
@@ -494,8 +518,8 @@ async function verifyCatalog({ root, source, directory }, reviewedDrafts = undef
   return { packages, indexBytes };
 }
 
-// The historical design trial supplies its own copy for three hash-pinned texts
-// that predate authored headlines. Never stage their assets for publication.
+// The historical design trial supplies its own copy for hash-pinned texts
+// that predate current publication metadata. Never stage their assets for publication.
 export async function readDesignTrial(directory, reviewedDrafts) {
   const { packages } = await verifyCatalog({ root: process.cwd(), source: 'content', directory }, reviewedDrafts);
   return packages.map(({ slug, frontmatter, verifiedFiles }) => ({ slug, frontmatter, text: verifiedFiles.get('index.md') }));

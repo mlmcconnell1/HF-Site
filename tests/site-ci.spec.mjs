@@ -15,6 +15,22 @@ test('finding page separates the verdict badge, default sentence, and authored h
   await expect(page.locator('.finding-headline')).toHaveText('The synthetic evidence supports this.');
 });
 
+test('dataset credits appear once, with attribution and distinct terms links across findings', async ({ page }) => {
+  const credit = 'Example Research Group. Synthetic observations, 2026 edition.';
+  for (const path of ['/findings/fixture-supports/', '/findings/fixture-mixed/', '/sources/']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Dataset credits', exact: true })).toHaveCount(1);
+    await expect(page.getByText(credit, { exact: true })).toHaveCount(1);
+    const section = page.locator('.dataset-credits, .credit-index');
+    await expect(section).toContainText('Values grouped for illustration.');
+    await expect(section.locator('a[href="https://example.org/synthetic-observations"]')).toHaveCount(1);
+    await expect(section.locator('a[href="https://example.org/synthetic-source-terms"]')).toHaveCount(1);
+  }
+  for (const slug of ['fixture-mixed', 'fixture-supports']) {
+    await expect(page.locator(`.credit-index a[href="/findings/${slug}/"]`)).toHaveCount(1);
+  }
+});
+
 test('homepage cards show only current studies and keep updates separate', async ({ browser }) => {
   const page = await browser.newPage({javaScriptEnabled:false});
   await page.goto('/');
