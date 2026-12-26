@@ -1,8 +1,23 @@
 # Fixture preview hosting
 
-Cloudflare Workers serves the static files. The pull request workflow builds
-fixtures, checks the CSP and runs Wrangler with `--dry-run`. It needs no
-deployment credentials. Keep automatic Git deployment disabled.
+## Observed implementation status (2026-12-26)
+
+The selected target is Cloudflare Workers Static Assets. The configured preview
+origin is `https://hf-site-preview.hhp-lab.workers.dev`. The Git remote
+points to [mlmcconnell1/HF-Site](https://github.com/mlmcconnell1/HF-Site). The
+`Fixture preview` GitHub Actions workflow runs on pull requests, builds with
+`FINDINGS_SOURCE=fixtures`, checks inline CSP compatibility, and invokes
+Wrangler with `deploy --dry-run`. It does not publish a hosted PR preview.
+Automatic Git deployment is not configured here. `workers:deploy` is a separate
+explicit local command and is not run by that workflow.
+
+On 2026-12-26, anonymous GET requests to `/`, `/findings-index.json`,
+`/findings/fixture-supports/`, and
+`/findings/fixture-supports/data/fixture-supports-fit.csv` at the configured
+origin each returned HTTP 404 with Cloudflare error 1042. No cause was
+established. The [December 25 fixture workflow](https://github.com/mlmcconnell1/HF-Site/actions/runs/51862907234)
+passed its Wrangler dry run. Hosted verification remains blocked until
+the preview serves the reviewed fixtures at the intended origin.
 
 Follow **HF-Site review** in `~/Source/HF-Publish/RELEASE-WORKFLOW.md`.
 Use `FINDINGS_SOURCE=fixtures pnpm workers:review` for synthetic findings.
@@ -40,8 +55,13 @@ indexing must be a deliberate Phase 2 change after publisher compatibility,
 editorial and domain review. Add HSTS only after the custom domain and HTTPS
 configuration are settled. Keep fixtures out of any production deployment.
 
-To verify a deployed preview, inspect the response headers for an HTML page
-and a fixture CSV. Confirm the CSP and other site-wide values, CSV content type,
-and that browser network inspection shows no third-party requests, cookies or
-tracking. To test the headers before uploading, run `pnpm workers:dry-run`
-and use the generated snapshot's `wrangler.json` with `wrangler dev --local --config`.
+Local Wrangler 4.169.1 emulation of the fixture build at `1283f10` returned
+HTTP 200 for the HTML root and the CSV. Both responses carried all five
+global headers. The CSV also had the expected type and inline disposition.
+Chromium visited the homepage, findings list and all 11 findings. All 74
+requests stayed on the local origin. We observed no cookies or page errors.
+
+Repeat these checks anonymously on the hosted preview before starting
+the hosted review in `rez.16`. Confirm the fixture index and response
+bytes match the reviewed build, then check for tracking and third-party
+requests during navigation and search.

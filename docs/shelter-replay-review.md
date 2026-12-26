@@ -173,3 +173,12 @@ release blockers.
 plan-source checks pass, but local URL blockers remain, source reconstruction
 was not performed, and the candidate omits the lag finding. Neither finding
 is cleared for public release.
+
+## December 26 follow-up
+
+The [inventory reassessment](public-evidence.md#december-26-reassessment)
+confirmed the retained bytes for both preview trees and the December 23
+candidate. The historical replay results apply only to those bytes.
+Regenerated packages need fresh verification. Missing use decisions and
+credits still block public distribution, and independent reconstruction
+from source inputs remains outstanding.

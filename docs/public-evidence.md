@@ -93,6 +93,31 @@ members. We checked column names in 744 CSV and Parquet tables, including
 the loose median tables. Column names alone cannot establish the lineage
 of every derived value. Item-level ownership and rights review remain open.
 
+### December 26 reassessment
+
+**Keep both older releases and the December 23 candidate private.** We
+matched every recorded size and SHA-256 against the retained files and
+regular archive members. For December 23 we used the source directories
+from the private plan and resolved archive members inside the named bundle.
+
+| Inventory | Entries matched | Additional checks |
+| --- | ---: | --- |
+| Three-finding preview | 1,312 | All 475 table headers matched. Five contained ZORI fields. |
+| Sheltered-count preview | 796 | All 269 table headers matched. |
+| December 23 same-year candidate | 59 | Ownership remains unconfirmed in the inventory. |
+
+We ran HF-Site’s credit and archive checks on the six finding packages
+across these inventories. All six lack `source-credits/1` in provenance.
+Each bundle passed the manifest and permissions-file hash checks, but
+its permission record lacked a required `strict_use_decision`. A matching
+hash cannot resolve the permissions for a particular use.
+
+HHP-Lab completed its data-tier tooling in `irlvy.3`. HF-Publish still needs
+to regenerate the affected packages (`hfpub-na7`) and rehearse the agreed
+assumption checks through both release gates (`hfpub-9xq`). Recheck the
+new bytes, including source lineage, applicable use decisions, notices
+and derivative coverage, before approving any file list.
+
 For a future replay, retrieve the exact approved release from its recorded
 upstream release directory, verify its recorded SHA-256 values, restore the
 captured recipe/environment and source versions, then run the documented
@@ -111,8 +136,10 @@ replayable source set upstream before a public archive can be prepared.
 The private inventory covers 26 finding files, four directly linked evidence
 files and 29 regular archive members. The initial audit flagged 21 of 33
 tables. The reviewed column map resolved two standalone CSVs, bringing the
-total to 14 passes. The 19 remaining failures are Backing Note citation
-indexes with unmapped lineage fields.
+total to 14 passes. On December 26, HF-Publish’s `hfpub-zju` audit recognized
+the remaining 19 Backing Note citation indexes and 60 references. All 33
+table checks passed. The overall audit still failed because 13 contributing
+sources lacked credits. This audit covered only the retained same-year package.
 
 **Withhold all 59 entries.** Metadata checks alone cannot establish ownership
 or redistribution rights. The release still needs item-level terms decisions
