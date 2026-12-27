@@ -36,6 +36,32 @@ test('a scoped assumption must retain the restriction, notice and exact use', ()
   assert.throws(() => validateSourceCredits(data, 'finding', visible), /public source use/);
 });
 
+test('ZORI permits attributed non-assumed aggregate uses and rejects raw or altered uses', () => {
+  const use_notice = 'Withhold original or reconstructable ZORI observations. Independent summaries, model results and figures require Zillow attribution.';
+  const redistribution = { row_level: 'restricted', aggregate: 'allowed' };
+  const item = source({ source_id: 'zillow/zori', license_status: 'restricted',
+    credit: 'ZORI Data Provided by Zillow Group', credit_type: 'required', placement: 'source_list',
+    redistribution, use_notice });
+  const data = provenance(item);
+  const decision = data.permission_decisions[0];
+  decision.sources['zillow/zori'] = redistribution;
+  decision.source_uses = ['aggregates', 'model_outputs', 'narrative_figures'].map(use =>
+    ({ source_id: 'zillow/zori', action: 'allow', use, assumed: false, policy_version: 'v1' }));
+  const visible = markdown.replace('### agency/data', '### zillow/zori')
+    .replace('Agency dataset, 2026.', item.credit)
+    .replace('License: ', 'License: ');
+  const zoriMarkdown = `${visible}\n\n${use_notice}`;
+  assert.doesNotThrow(() => validateSourceCredits(data, 'finding', zoriMarkdown));
+  decision.source_uses[0].assumed = true;
+  assert.throws(() => validateSourceCredits(data, 'finding', zoriMarkdown), /invalid public source use|inconsistent ZORI/);
+  decision.source_uses[0].assumed = false;
+  decision.source_uses[0].use = 'original_redistribution';
+  assert.throws(() => validateSourceCredits(data, 'finding', zoriMarkdown), /invalid public source use|inconsistent ZORI/);
+  decision.source_uses[0].use = 'aggregates';
+  item.credit = 'Zillow data';
+  assert.throws(() => validateSourceCredits(data, 'finding', zoriMarkdown), /invalid reviewed ZORI attribution|altered embedded credit/);
+});
+
 test('rejects altered notices, missing artifact mappings and unsafe links', () => {
   assert.throws(() => validateSourceCredits(provenance(source({ modification_notice: 'Modified by HHP-Lab.' })), 'finding', `${markdown}\n\nCredit type: required.`), /modification notice/);
   assert.throws(() => validateSourceCredits(provenance(source({ artifacts: [{ id: 'private/input.csv', path: 'private/input.csv' }] })), 'finding', markdown), /undeclared artifact/);

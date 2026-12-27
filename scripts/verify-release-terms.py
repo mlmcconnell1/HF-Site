@@ -9,6 +9,9 @@ import tarfile
 from urllib.parse import unquote, urlsplit
 
 
+ZORI_SOURCE_IDS = frozenset({"zori", "zillow/zori"})
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -108,6 +111,7 @@ def is_table(path):
 def check_archive(path, expected, tables):
     """Read members without extraction. Use the table layout of the expanded package audit."""
     seen = set()
+    files = set()
     manifests = []
     permissions = {}
     with tarfile.open(path, "r|gz") as archive:
@@ -119,6 +123,7 @@ def check_archive(path, expected, tables):
             if item.isdir():
                 continue
             require(item.isfile(), f"{path.name} unsupported member {item.name}")
+            files.add(name)
             if name.name in ("manifest.json", "permissions.json"):
                 require(item.size <= 32 * 1024 * 1024, f"{path.name} oversized metadata")
                 with archive.extractfile(item) as stream:
@@ -143,7 +148,39 @@ def check_archive(path, expected, tables):
     data = permissions[parent / "permissions.json"]
     require(hashlib.sha256(data).hexdigest() == records[0]["sha256"],
             f"{path.name} permission manifest mismatch")
-    return json.loads(data)
+    frozen = json.loads(data)
+    if ZORI_SOURCE_IDS.intersection(frozen.get("sources", {})):
+        distributed = {entry["path"] for entry in manifest["files"]}
+        expected_files = {parent / item for item in distributed | {"manifest.json", "manifest.sha256"}}
+        require(files == expected_files, f"{path.name} unexpected or missing ZORI bundle member")
+        check_zori_downloads(frozen, distributed)
+    return frozen
+
+
+def check_zori_downloads(permissions, distributed):
+    """Check every included file, including tables the page doesn't cite directly."""
+    covered = set()
+    for item in permissions["artifacts"]:
+        members = distributed.intersection([item["path"], *item.get("companions", [])])
+        if not members:
+            continue
+        covered.update(members)
+        for sid in ZORI_SOURCE_IDS.intersection(item["sources"]):
+            terms = permissions["sources"][sid]
+            grants = [item["strict_use_decision"], *item.get("strict_additional_use_decisions", [])]
+            require(item["scope"] == "aggregate" and item["strict_disposition"] == "included"
+                    and item["written_disposition"] == "included"
+                    and terms["row_level"] == "restricted" and terms["aggregate"] == "allowed"
+                    and not any(name.startswith(("panels/", "samples/", "derived/")) for name in members)
+                    and not any(f"reconstructable:{alias}" in item.get("transformations", [])
+                                for alias in ZORI_SOURCE_IDS)
+                    and all(grant["effective_action"] == "allow"
+                            and grant["use"] in ("aggregates", "model_outputs", "narrative_figures")
+                            and finding["status"] == "allowed" and finding["assumed"] is False
+                            for grant in grants for finding in grant["findings"] if finding["source_id"] == sid)
+                    and any(f["source_id"] == sid for f in grants[0]["findings"]),
+                    f"{item['path']} unsafe ZORI download")
+    require(covered == distributed, "Missing permission record in ZORI archive")
 
 
 def check_use_decisions(permissions, decisions):
@@ -173,6 +210,8 @@ def check_use_decisions(permissions, decisions):
             require(item["scope"] == scope, f"{path} permission scope mismatch")
             strict = item["strict_use_decision"]
             use = strict["use"]
+            require(not any(f"reconstructable:{alias}" in item.get("transformations", [])
+                            for alias in ZORI_SOURCE_IDS), f"{name} contains reconstructable ZORI observations")
             if name.startswith("samples/"):
                 require(use == "sample_membership", f"{name} sample use mismatch")
             elif item.get("transformations"):
@@ -197,7 +236,17 @@ def check_use_decisions(permissions, decisions):
                     original.update(findings)
                 for source, finding in findings.items():
                     terms = permissions["sources"][source]
-                    if terms["row_level"] == "restricted" and terms["aggregate"] == "unknown":
+                    if source in ZORI_SOURCE_IDS:
+                        require(scope == "aggregate" and terms.get("row_level") == "restricted"
+                            and terms.get("aggregate") == "allowed"
+                            and not name.startswith("derived/")
+                            and grant["use"] in ("aggregates", "model_outputs", "narrative_figures")
+                            and finding["status"] == "allowed" and finding["assumed"] is False,
+                            f"{name} invalid ZORI summary permission")
+                        expected_uses.append(dict(source_id=source, use=grant["use"],
+                                                  action="allow", assumed=False,
+                                                  policy_version=grant["policy_version"]))
+                    elif terms["row_level"] == "restricted" and terms["aggregate"] == "unknown":
                         require(scope == "aggregate" and grant["use"] in
                                 ("aggregates", "model_outputs", "narrative_figures"),
                                 f"{name} restricted observation")
@@ -215,7 +264,8 @@ def check_use_decisions(permissions, decisions):
                         assumed.add(source)
             for tag in item.get("transformations", []):
                 if tag.startswith("reconstructable:"):
-                    require(tag.split(":", 1)[1] in original, f"{name} missing reconstructable source review")
+                    source = tag.split(":", 1)[1]
+                    require(source in original, f"{name} missing reconstructable source review")
         require(sorted(json.dumps(u, sort_keys=True) for u in expected_uses)
                 == sorted(json.dumps(u, sort_keys=True) for u in decision.get("source_uses", [])),
                 f"{path} source uses differ from frozen permissions")

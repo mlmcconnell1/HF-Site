@@ -206,6 +206,42 @@ def synthetic(case="pass"):
 
 
 class ReleaseTerms(unittest.TestCase):
+    def test_zori_aggregate_use_is_non_assumed_and_never_reconstructable(self):
+        validators = runpy.run_path(str(ROOT / "scripts/verify-release-terms.py"))
+        check = validators["check_use_decisions"]
+        downloads = validators["check_zori_downloads"]
+        sid = "zillow/zori"
+        terms = {"row_level": "restricted", "aggregate": "allowed"}
+        grant = {"source_id": sid, "status": "allowed", "assumed": False}
+        parent = {"path": "results/regression_summary.parquet", "scope": "aggregate",
+                  "written_disposition": "included",
+                  "sources": [sid], "strict_disposition": "included", "transformations": [],
+                  "strict_use_decision": {"use": "model_outputs", "effective_action": "allow",
+                                          "policy_version": "license-policy/1", "findings": [grant]}}
+        permissions = {**STRICT, "sources": {sid: terms}, "artifacts": [parent]}
+        downloads(permissions, {parent["path"]})
+        with self.assertRaisesRegex(ValueError, "Missing permission record"):
+            downloads(permissions, {parent["path"], "unreviewed.csv"})
+        parent["companions"] = ["panels/leak.csv"]
+        with self.assertRaisesRegex(ValueError, "unsafe ZORI download"):
+            downloads(permissions, {parent["path"], "panels/leak.csv"})
+        parent["transformations"] = ["reconstructable:zori"]
+        with self.assertRaisesRegex(ValueError, "unsafe ZORI download"):
+            downloads(permissions, {parent["path"]})
+        parent["transformations"] = []
+        use = {"source_id": sid, "use": "model_outputs", "action": "allow",
+               "assumed": False, "policy_version": "license-policy/1"}
+        decision = {"path": parent["path"], "parents": [parent["path"]], "sources": {sid: terms},
+                    "assumed_sources": [], "source_uses": [use]}
+        check(permissions, [decision])
+        decision["source_uses"][0]["assumed"] = True
+        with self.assertRaisesRegex(ValueError, "source uses differ"):
+            check(permissions, [decision])
+        decision["source_uses"] = [dict(use, assumed=False)]
+        parent["transformations"] = [f"reconstructable:{sid}"]
+        with self.assertRaisesRegex(ValueError, "reconstructable ZORI"):
+            check(permissions, [decision])
+
     def test_assumption_requires_agreement_across_all_release_inputs(self):
         for case, reason in {
             "assumed": None, "assumed wrong use": "model use mismatch",

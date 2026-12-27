@@ -1,6 +1,9 @@
 import { validatePublicUrl } from './public-download.mjs';
 
 const placements = new Set(['source_list', 'download_metadata', 'all_public_outputs', 'tables_and_figures']);
+const zoriSourceIds = new Set(['zori', 'zillow/zori']);
+const zoriCredit = 'ZORI Data Provided by Zillow Group';
+const zoriUseNotice = 'Withhold original or reconstructable ZORI observations. Independent summaries, model results and figures require Zillow attribution.';
 const publicFields = new Set(['source_id', 'title', 'producer', 'distributor', 'version', 'vintage', 'access_date',
   'credit', 'credit_type', 'modification_notice', 'placement', 'source_url', 'doi', 'license_url',
   'license_name', 'license_version', 'license_status', 'permission_assumption', 'use_notice']);
@@ -58,7 +61,8 @@ export function validateSourceCredits(provenance, slug, markdown) {
   for (const decision of decisions) {
     if (decision.source_uses !== undefined && (!Array.isArray(decision.source_uses) ||
         decision.source_uses.some(use => !record(use) || !Object.hasOwn(decision.sources, use.source_id) ||
-          Object.keys(use).length !== 5 || use.action !== 'allow' || use.assumed !== true ||
+          Object.keys(use).length !== 5 || use.action !== 'allow' || typeof use.assumed !== 'boolean' ||
+          (!zoriSourceIds.has(use.source_id) && use.assumed !== true) ||
           !['aggregates', 'model_outputs', 'narrative_figures'].includes(use.use) ||
           typeof use.policy_version !== 'string' || !use.policy_version.trim()))) {
       fail(slug, 'invalid public source use');
@@ -111,6 +115,15 @@ export function validateSourceCredits(provenance, slug, markdown) {
     if (source.credit_type === 'required' && !['source_list', 'download_metadata'].includes(source.placement)) {
       fail(slug, 'unsupported required credit placement');
     }
+    if (zoriSourceIds.has(source.source_id) &&
+        (source.license_status !== 'restricted' || source.credit !== zoriCredit ||
+         source.credit_type !== 'required' || source.placement !== 'source_list' ||
+         source.use_notice !== zoriUseNotice ||
+         !record(source.redistribution) || Object.keys(source.redistribution).length !== 2 ||
+         source.redistribution.row_level !== 'restricted' || source.redistribution.aggregate !== 'allowed' ||
+         source.permission_assumption !== undefined)) {
+      fail(slug, 'invalid reviewed ZORI attribution or scoped terms');
+    }
     if (!Array.isArray(source.artifacts)) fail(slug, `${source.source_id} artifacts must be an array`);
     const refs = new Set();
     if (!source.version && !source.vintage) warnings.add(source.source_id + ' has no version or vintage');
@@ -128,7 +141,15 @@ export function validateSourceCredits(provenance, slug, markdown) {
       const terms = decision.sources[id];
       if (!terms) continue;
       const uses = (decision.source_uses ?? []).filter(use => use.source_id === id);
-      if (source.redistribution !== undefined || source.use_notice !== undefined || uses.length ||
+      if (zoriSourceIds.has(id)) {
+        if (terms.row_level !== 'restricted' || terms.aggregate !== 'allowed' ||
+            !uses.length || uses.some(use => use.assumed !== false ||
+              !['aggregates', 'model_outputs', 'narrative_figures'].includes(use.use)) ||
+            decision.assumed_sources?.includes(id) ||
+            /^(panels|samples|derived)\//.test(decision.path) || !lines.includes(source.use_notice)) {
+          fail(slug, 'inconsistent ZORI use or missing notice');
+        }
+      } else if (source.redistribution !== undefined || source.use_notice !== undefined || uses.length ||
           (terms.row_level === 'restricted' && terms.aggregate === 'unknown')) {
         if (!record(source.redistribution) || Object.keys(source.redistribution).length !== 2 ||
             terms.row_level !== 'restricted' || terms.aggregate !== 'unknown' ||
@@ -156,6 +177,9 @@ export function validateSourceCredits(provenance, slug, markdown) {
       }
     } else if (licenses.length) fail(slug, 'unexpected license');
     const want = expected.get(source.source_id) ?? new Set();
+    if (zoriSourceIds.has(source.source_id) && [...refs].some(path => /^(panels|samples|derived)\//.test(path))) {
+      fail(slug, 'ZORI credit maps to a row-level download');
+    }
     if (JSON.stringify([...refs].sort()) !== JSON.stringify([...want].sort())) fail(slug, `${source.source_id} artifact mappings do not match all contributing page, artifact, and Backing Note paths`);
   }
   for (const sourceId of expected.keys()) if (!seen.has(sourceId)) fail(slug, `contributing source ${sourceId} is missing from source credits`);
