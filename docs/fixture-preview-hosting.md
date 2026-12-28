@@ -1,6 +1,6 @@
 # Fixture preview hosting
 
-## Observed implementation status (2026-12-26)
+## Observed implementation status (2026-12-28)
 
 The selected target is Cloudflare Workers Static Assets. The configured preview
 origin is `https://hf-site-preview.hhp-lab.workers.dev`. The Git remote
@@ -18,9 +18,9 @@ reviewed fixtures resolved the HTTP 404 responses with Cloudflare error 1042.
 
 | Deployment record | Value |
 | --- | --- |
-| Site revision | `f9aac7a` |
-| Worker version | `91b29eaa-2384-400d-92a5-6a237e709e4d` |
-| Reviewed artifact SHA-256 | `d988dbdd7acf35c4a262e326560018b904b4ffacbeaa443fdb3f6e9d325ed45a` |
+| Site revision | `a5a5fe3` |
+| Worker version | `afb475f1-e5f3-4672-815e-0782473934cc` |
+| Reviewed artifact SHA-256 | `78a676a70995f415347c3904fc01d638c39584bb8c41b2e54352a48e82553505` |
 
 Follow **HF-Site review** in `~/Source/HF-Publish/RELEASE-WORKFLOW.md`.
 Use `FINDINGS_SOURCE=fixtures pnpm workers:review` for synthetic findings.
@@ -58,12 +58,14 @@ indexing must be a deliberate Phase 2 change after publisher compatibility,
 editorial and domain review. Add HSTS only after the custom domain and HTTPS
 configuration are settled. Keep fixtures out of any production deployment.
 
-## Hosted verification
+## Hosted verification on December 28
 
-All 170 served files matched the retained build byte for byte, including
-the custom 404 response. The five global headers matched on every response.
-The finding data CSVs had the expected content type and inline disposition.
-All 12 browser tests passed locally and on the hosted preview.
+Initial checks during deployment returned a mixture of responses, including
+404s for new Pagefind assets. Search failed briefly. Two subsequent complete
+checks matched all 170 served files byte for byte against the retained build,
+including the custom 404 response. The five global headers matched on every
+response. The finding data CSVs had the expected content type and inline
+disposition. All 13 browser tests passed locally and on the hosted preview.
 
 Chromium visited 32 routes at 360 px with JavaScript and at 1280 px without
 JavaScript. Every route displayed the fixture notice and fit the viewport.
@@ -75,10 +77,11 @@ the verdict, figure, research details and citation. The retraction showed
 its history without withdrawn data.
 
 Mobile Lighthouse 13.9.1 on [the sample finding](https://hf-site-preview.hhp-lab.workers.dev/findings/fixture-supports/)
-scored 98 for performance and 100 for accessibility, with 13,025 bytes
-transferred including the figure. The homepage uses a navy masthead and
-house logo while the browse, guide and finding pages use a cream masthead
-and circular H. Resolve this visual difference in the design review.
+scored 96 for performance and 100 for accessibility, with 12,910 bytes
+transferred including the figure. The homepage, browse, guide, finding and
+retraction pages now share the navy masthead, gold house logo and navigation.
+The regression test checks these styles at 360 and 1366 pixels and checks
+that the footer description fits within two lines at 800 pixels.
 
 Before Phase 2, verify publisher-generated fixtures and the first real
 packages end to end, obtain editorial sign-off, and review the custom
