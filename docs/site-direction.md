@@ -128,6 +128,23 @@ highlighting it. A confidence interval describes uncertainty under the
 study’s assumptions. Its endpoints are not hard limits on what can happen
 in a particular community.
 
+### What can a reader count on?
+
+When the evidence bears on a funding or policy decision, put the measured
+result first and label the practical judgment **Our interpretation**.
+Keep them together when a card, press excerpt or quotation stands on its
+own. Explain why someone might reasonably reach a different judgment.
+An uncertain direction can still inform planning. For example, a city
+may have too little evidence to budget on a decline even when a worthwhile
+decline remains plausible.
+
+If the opening, graph and model table answer different questions, name
+the comparison at each point. Explain the difference in one ordinary
+sentence before sending readers to the technical detail. Show how a
+sensitivity check changes the answer and link to the underlying numbers.
+Use the reviewed finding's wording for the interpretation. Never generate
+a policy conclusion from a verdict or from whether an interval crosses zero.
+
 ## Visual direction and decision process
 
 Aim for the information density of a serious editorial publication, with
@@ -191,8 +208,22 @@ links without an account, a particular AI service or a developer machine.
    someone checked published results, replayed prepared inputs or rebuilt
    the inputs from original sources. Name any unavailable material.
 4. **Challenge.** Provide a visible, copyable review guide for a finding
-   or collection. Preserve scope, URLs and citations in the copied text.
-   A proposed prompt follows.
+   or collection. Preserve scope, public URLs, version and citations in
+   the copied text. Readers may use the questions themselves or ask an
+   assistant such as Claude or ChatGPT. Keep the explanation and source
+   links usable without an assistant. Include only public material and
+   let the reader decide whether to share it.
+
+Suggested prompt for a reader evaluating a decision:
+
+> Explain this finding in plain English. What did the researchers measure,
+> and what do they think it means for my decision? What is the strongest
+> reason to doubt that interpretation? Could a worthwhile benefit or harm
+> still fit the evidence? Explain any difference between the headline,
+> chart and model table. Cite the supporting numbers and tell me which
+> materials you could not access or check.
+
+Suggested prompt for a technical review:
 
 > Independently assess these findings. Identify each claim and the evidence
 > for it. Check study design, sampling, uncertainty, alternative explanations

@@ -82,19 +82,26 @@ separate scale. It compares groups under different eligibility rules.
 
 ### Shelter example for editorial review
 
-Apply [The bottom line](site-direction.md#the-bottom-line) separately to
-each finding. For the first two studies, the reported 95% confidence
-intervals per 100 additional year-round shelter beds span **1.01 fewer to
-4.07 more** people counted without shelter in the same year and **4.75 fewer
-to 3.85 more** the following year. Both include zero.
+**December 28 research update.** Keep the five-person wording in concept D
+as a record of the design trial only. Do not reuse it as a public takeaway.
+It describes the original conventional intervals. The annual study's
+preferred intervals extend well beyond five people per 100 beds.
 
-Both reported intervals fall within five people in either direction.
-The D home and shelter pages illustrate this wording in a draft bottom
-line. Each finding presents its own comparison under the question.
-Ask the research team to check that observation against alternative
-analyses before proposing it as a takeaway. It is not an approved bound
-on the association or a prediction for a town. The after-rise study uses
-a different denominator, so the five-person comparison does not apply.
+Apply [The bottom line](site-direction.md#the-bottom-line) separately to
+each finding. For the annual draft, explain that the opening compares
+408 increases (about 13 fewer to 14 more people counted outside per 100
+additional beds). The graph covers 902 changes, including losses and ties
+(about 13 fewer to 4 more). Leaving out the five largest changes shifts
+the estimate from an increase to a decrease. All three ranges include zero.
+See HF-Analysis `studies/shelter-beds-same-year.md` for the draft and
+`studies/intervals/README.md` for the methods.
+
+Keep the decision question visible. Can a city count on a lower one-night
+count if it funds additional beds? The proposed interpretation is that
+this evidence alone gives too little assurance to count on a decline,
+although a decline is plausible. The study measured bed inventory and
+counts. It cannot estimate the return on spending. Await reviewed copy
+for each timing. The after-rise study uses a different denominator.
 
 ## When the catalog changes
 
@@ -325,5 +332,6 @@ cards for home while evidence is gathered: they foreground question, answer,
 caveat and timing. Tradeoffs are denser cards and longer D pages versus
 easier pre-click comparison; A adds journal context, B foregrounds charts,
 C foregrounds policy/citation. These are hypotheses, not observations.
-Revisit the five-person wording with research review; the owner decides
-whether collected evidence warrants changing either choice.
+The owner decides whether reader evidence warrants changing either layout.
+Use the [shelter example](#shelter-example-for-editorial-review) for the
+limits of the trial wording.
