@@ -1,4 +1,5 @@
 """Compare private HHP-Lab source and table reports to the local HF-Publish release."""
+import csv
 import hashlib
 import json
 import os
@@ -10,6 +11,23 @@ from urllib.parse import unquote, urlsplit
 
 
 ZORI_SOURCE_IDS = frozenset({"zori", "zillow/zori"})
+RESEARCH_EXPORTS = {
+    "data/research-coefficients.csv": "results/regression_estimates.parquet",
+    "data/research-fit.csv": "results/regression_fit.parquet",
+}
+RESEARCH_EXPORT_HEADERS = {
+    "data/research-coefficients.csv": [
+        "analysis", "variant", "result_key", "term", "base_term", "estimate", "se",
+        "ci_level", "ci_lo", "ci_hi", "units", "row_address",
+    ],
+    "data/research-fit.csv": [
+        "analysis", "variant", "result_key", "n", "n_clusters", "r2", "r2_within",
+        "row_address",
+    ],
+}
+RESEARCH_EXPORT_COLUMNS = {
+    path: sorted(header) for path, header in RESEARCH_EXPORT_HEADERS.items()
+}
 
 
 def require(condition, message):
@@ -212,7 +230,9 @@ def check_use_decisions(permissions, decisions):
             use = strict["use"]
             require(not any(f"reconstructable:{alias}" in item.get("transformations", [])
                             for alias in ZORI_SOURCE_IDS), f"{name} contains reconstructable ZORI observations")
-            if name.startswith("samples/"):
+            if name in RESEARCH_EXPORTS.values():
+                require(use == "model_outputs", f"{name} model use mismatch")
+            elif name.startswith("samples/"):
                 require(use == "sample_membership", f"{name} sample use mismatch")
             elif item.get("transformations"):
                 require(use == "transformed_observations", f"{name} derivative use mismatch")
@@ -278,7 +298,8 @@ def reject_other_archive(name):
             f"{name} additional archive needs expanded audit coverage")
 
 
-def check_audit(report, tables, assumptions_by_path, all_assumed):
+def check_audit(report, tables, assumptions_by_path, all_assumed, artifact_uses,
+                non_measure_columns_by_path):
     files = report.get("files")
     require(isinstance(files, list) and files and report.get("file_count") == len(files),
             "terms.json empty or inconsistent file count")
@@ -296,6 +317,17 @@ def check_audit(report, tables, assumptions_by_path, all_assumed):
                 and len(assumptions) == len(set(assumptions)) and set(assumptions) <= contributors.keys()
                 and all(scope in all_assumed.get(source, ()) for source in assumptions),
                 f"terms.json {path} invalid permission assumptions")
+        if path in artifact_uses:
+            expected_use = artifact_uses[path]
+            columns = row.get("non_measure_columns")
+            require(row.get("scope") == "aggregate" and contributors == {}
+                    and row.get("terms") is None and "permission_assumptions" in row
+                    and assumptions == [] and columns == non_measure_columns_by_path[path]
+                    and row.get("artifact_use") == expected_use,
+                    f"terms.json {path} invalid model-output artifact use")
+        else:
+            require("artifact_use" not in row,
+                    f"terms.json {path} unexpected artifact use")
         if path in assumptions_by_path:
             require(set(assumptions) == assumptions_by_path[path],
                     f"terms.json {path} assumption differs from artifact")
@@ -329,6 +361,44 @@ def table_digest(tables):
     return result.hexdigest()
 
 
+def check_research_export(slug, artifact_path, artifact, decision_by_path,
+                          asset_sha256, table_sha256, snapshot):
+    source_table = artifact["source_table"]
+    require(source_table == RESEARCH_EXPORTS[artifact_path]
+            and artifact.get("strict_disposition") == "included"
+            and source_table in decision_by_path,
+            f"{slug}/{artifact_path} invalid model-output provenance")
+    parent = decision_by_path[source_table]
+    require(parent.get("parents") == [source_table] and parent.get("strict_disposition") == "included",
+            f"{slug}/{artifact_path} missing unique self-parent permission decision")
+    assumed = parent.get("assumed_sources")
+    require(isinstance(assumed, list) and assumed == sorted(set(assumed)),
+            f"{slug}/{artifact_path} invalid model-output assumptions")
+    asset_hash = asset_sha256.get(artifact_path)
+    require(digest(asset_hash) and asset_hash == table_sha256,
+            f"{slug}/{artifact_path} asset SHA-256 differs from planned CSV")
+    with (snapshot / slug / artifact_path).open("r", encoding="utf-8-sig", newline="") as stream:
+        header = next(csv.reader(stream), None)
+    require(header == RESEARCH_EXPORT_HEADERS[artifact_path],
+            f"{slug}/{artifact_path} invalid CSV header")
+    return {
+        "use": "model_outputs",
+        "source_table": source_table,
+        "sha256": table_sha256,
+        "assumed_sources": assumed,
+    }, RESEARCH_EXPORT_COLUMNS[artifact_path]
+
+
+def unique_path_map(slug, entries, label):
+    require(isinstance(entries, list), f"{slug} invalid {label} list")
+    result = {}
+    for entry in entries:
+        path = entry["path"]
+        require(path not in result, f"{slug} duplicate {label} {path}")
+        result[path] = entry
+    return result
+
+
 def verify(snapshot, release, reports):
     plan = load(release / "plan.json")
     core = {k: v for k, v in plan.items() if k not in ("release_id", "plan_sha256")}
@@ -353,6 +423,8 @@ def verify(snapshot, release, reports):
     archive_decisions = {}
     assumptions_by_path = {}
     all_assumed = {}
+    artifact_uses = {}
+    non_measure_columns_by_path = {}
     for package in sorted(snapshot.iterdir()):
         if not package.is_dir():
             continue
@@ -362,10 +434,10 @@ def verify(snapshot, release, reports):
         if bundle is None:  # The JS package verifier requires notice-only provenance for withdrawals.
             continue
         decisions = provenance["permission_decisions"]
+        decision_by_path = unique_path_map(slug, decisions, "permission decision")
         by_table = {}
         assumed_sources = {}
-        for decision in decisions:
-            path = decision["path"]
+        for path, decision in decision_by_path.items():
             scope = "row_level" if path.startswith(("panels/", "samples/")) else "aggregate"
             by_table[path] = set(decision.get("assumed_sources", []))
             for source in by_table[path]:
@@ -373,8 +445,22 @@ def verify(snapshot, release, reports):
         check_sources(review / slug, bundle["run_id"], assumed_sources)
         for source, scopes in assumed_sources.items():
             all_assumed.setdefault(source, set()).update(scopes)
-        for artifact in provenance["artifacts"]:
-            assumptions_by_path[f"findings/{slug}/{artifact['path']}"] = by_table[artifact["source_table"]]
+        artifact_by_path = unique_path_map(slug, provenance["artifacts"], "provenance artifact")
+        for artifact_path, artifact in artifact_by_path.items():
+            source_table = artifact["source_table"]
+            audit_path = f"findings/{slug}/{artifact_path}"
+            if artifact_path in RESEARCH_EXPORTS:
+                artifact_uses[audit_path], non_measure_columns_by_path[audit_path] = (
+                    check_research_export(slug, artifact_path, artifact, decision_by_path,
+                                          provenance.get("asset_sha256", {}),
+                                          tables.get(audit_path), snapshot))
+            else:
+                assumptions_by_path[audit_path] = by_table[source_table]
+        for artifact_path in RESEARCH_EXPORTS:
+            audit_path = f"findings/{slug}/{artifact_path}"
+            if audit_path in tables:
+                require(audit_path in artifact_uses,
+                        f"{slug}/{artifact_path} missing model-output provenance")
         basename = unquote(urlsplit(bundle["public_url"] or "").path.rsplit("/", 1)[-1])
         candidates = [name for name in files if PurePosixPath(name).name == basename]
         require(len(candidates) == 1, f"{slug} missing or ambiguous evidence archive {basename}")
@@ -389,7 +475,8 @@ def verify(snapshot, release, reports):
                 check_use_decisions(permissions, decisions)
         else:
             reject_other_archive(name)
-    check_audit(load(review / "terms.json"), tables, assumptions_by_path, all_assumed)
+    check_audit(load(review / "terms.json"), tables, assumptions_by_path, all_assumed,
+                artifact_uses, non_measure_columns_by_path)
 
 
 if __name__ == "__main__":

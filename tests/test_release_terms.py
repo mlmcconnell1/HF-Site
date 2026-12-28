@@ -4,6 +4,7 @@ import io
 import json
 import os
 import runpy
+from copy import deepcopy
 from pathlib import Path
 import subprocess
 import tarfile
@@ -206,6 +207,124 @@ def synthetic(case="pass"):
 
 
 class ReleaseTerms(unittest.TestCase):
+    def test_model_parent_cannot_substitute_a_transformed_observation_grant(self):
+        check = runpy.run_path(str(ROOT / "scripts/verify-release-terms.py"))["check_use_decisions"]
+        path = "results/regression_fit.parquet"
+        sources = {"example": {"aggregate": "allowed", "row_level": "allowed"}}
+        grant = {"use": "transformed_observations", "effective_action": "allow",
+                 "findings": [{"source_id": "example", "status": "allowed", "assumed": False}]}
+        parent = {"path": path, "scope": "aggregate", "sources": list(sources),
+                  "strict_disposition": "included", "strict_use_decision": grant,
+                  "transformations": ["derived"]}
+        with self.assertRaisesRegex(ValueError, "model use mismatch"):
+            check({**STRICT, "sources": sources, "artifacts": [parent]},
+                  [{"path": path, "parents": [path], "sources": sources}])
+
+    def test_research_export_provenance_requires_unique_self_parent_and_asset_pin(self):
+        validators = runpy.run_path(str(ROOT / "scripts/verify-release-terms.py"))
+        check = validators["check_research_export"]
+        unique = validators["unique_path_map"]
+        artifact_path = "data/research-coefficients.csv"
+        source_table = "results/regression_estimates.parquet"
+        table_sha = sha(b"coefficients")
+        parent = {"path": source_table, "parents": [source_table],
+                  "strict_disposition": "included", "assumed_sources": ["census/acs1_acs5_sae"]}
+        artifact = {"path": artifact_path, "source_table": source_table,
+                    "strict_disposition": "included"}
+        with self.assertRaisesRegex(ValueError, "duplicate permission decision"):
+            unique("sample-mix", [parent, dict(parent)], "permission decision")
+        with self.assertRaisesRegex(ValueError, "duplicate provenance artifact"):
+            unique("sample-mix", [artifact, dict(artifact)], "provenance artifact")
+        headers = validators["RESEARCH_EXPORT_HEADERS"]
+        with tempfile.TemporaryDirectory(prefix="hf-site-research-exports-") as temp:
+            snapshot = Path(temp) / "site"
+            csv_path = snapshot / "sample-mix" / artifact_path
+            csv_path.parent.mkdir(parents=True)
+            csv_path.write_text(",".join(headers[artifact_path]) + "\n", encoding="utf-8")
+
+            def validate(decision=parent, sha_value=table_sha):
+                return check("sample-mix", artifact_path, artifact,
+                             {source_table: decision},
+                             {artifact_path: table_sha}, sha_value, snapshot)
+
+            binding, non_measure_columns = validate()
+            self.assertEqual(binding["assumed_sources"], ["census/acs1_acs5_sae"])
+            self.assertEqual(non_measure_columns,
+                             validators["RESEARCH_EXPORT_COLUMNS"][artifact_path])
+            with self.assertRaisesRegex(ValueError, "unique self-parent"):
+                validate(dict(parent, strict_disposition="withheld"))
+            with self.assertRaisesRegex(ValueError, "unique self-parent"):
+                validate(dict(parent, parents=[]))
+            with self.assertRaisesRegex(ValueError, "asset SHA-256"):
+                validate(sha_value=sha(b"different"))
+            csv_path.write_text("analysis,variant,zori\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid CSV header"):
+                validate()
+
+    def test_research_exports_bind_audit_rows_to_model_output_artifacts(self):
+        validators = runpy.run_path(str(ROOT / "scripts/verify-release-terms.py"))
+        check = validators["check_audit"]
+        table_paths = {
+            "findings/sample-mix/data/research-coefficients.csv": sha(b"coefficients\n"),
+            "findings/sample-mix/data/research-fit.csv": sha(b"fit\n"),
+        }
+        uses = {
+            "findings/sample-mix/data/research-coefficients.csv": {
+                "use": "model_outputs", "source_table": "results/regression_estimates.parquet",
+                "sha256": table_paths["findings/sample-mix/data/research-coefficients.csv"],
+                "assumed_sources": ["census/acs1_acs5_sae"],
+            },
+            "findings/sample-mix/data/research-fit.csv": {
+                "use": "model_outputs", "source_table": "results/regression_fit.parquet",
+                "sha256": table_paths["findings/sample-mix/data/research-fit.csv"],
+                "assumed_sources": ["census/acs1_acs5_sae"],
+            },
+        }
+        columns = {
+            "findings/sample-mix/data/research-coefficients.csv": [
+                "analysis", "base_term", "ci_hi", "ci_level", "ci_lo", "estimate",
+                "result_key", "row_address", "se", "term", "units", "variant",
+            ],
+            "findings/sample-mix/data/research-fit.csv": [
+                "analysis", "n", "n_clusters", "r2", "r2_within", "result_key",
+                "row_address", "variant",
+            ],
+        }
+        rows = [{"path": path, "status": "pass", "scope": "aggregate",
+                 "terms": None, "columns_by_source": {}, "permission_assumptions": [],
+                 "non_measure_columns": columns[path], "unmapped_columns": [],
+                 "artifact_use": use}
+                for path, use in uses.items()]
+        report = {"files": rows, "file_count": len(rows), "status": "pass", "exit_code": 0,
+                  "errors": [], "audited_tables_sha256": validators["table_digest"](table_paths)}
+
+        def validate(candidate):
+            check(candidate, table_paths, {},
+                  {"census/acs1_acs5_sae": {"aggregate"}}, uses, columns)
+
+        validate(report)
+        mutations = [
+            lambda row: row.pop("artifact_use"),
+            lambda row: row["artifact_use"].update(sha256=sha(b"changed")),
+            lambda row: row["artifact_use"].update(use="aggregates"),
+            lambda row: row["artifact_use"].update(source_table="results/other.parquet"),
+            lambda row: row["artifact_use"].update(assumed_sources=[]),
+            lambda row: row["artifact_use"].update(extra=True),
+            lambda row: row.update(scope="row_level"),
+            lambda row: row.update(columns_by_source={"source": []}),
+            lambda row: row.update(terms={"aggregate": "allowed"}),
+            lambda row: row.update(permission_assumptions=["census/acs1_acs5_sae"]),
+            lambda row: row.pop("permission_assumptions"),
+            lambda row: row.update(non_measure_columns=["estimate"]),
+            lambda row: row.update(non_measure_columns=[*columns[row["path"]], "zori"]),
+        ]
+        for mutate in mutations:
+            with self.subTest(mutation=mutate):
+                candidate = deepcopy(report)
+                mutate(candidate["files"][0])
+                with self.assertRaises(ValueError):
+                    validate(candidate)
+
     def test_zori_aggregate_use_is_non_assumed_and_never_reconstructable(self):
         validators = runpy.run_path(str(ROOT / "scripts/verify-release-terms.py"))
         check = validators["check_use_decisions"]
