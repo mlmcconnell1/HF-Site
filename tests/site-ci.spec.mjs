@@ -15,6 +15,57 @@ test('finding page separates the verdict badge, default sentence, and authored h
   await expect(page.locator('.finding-headline')).toHaveText('The synthetic evidence supports this.');
 });
 
+test('fixture preview keeps the shared masthead consistent and fits desktop and mobile widths', async ({ page }) => {
+  const routes = [
+    '/',
+    '/findings/',
+    '/how-to-read/',
+    '/findings/fixture-supports/',
+    '/findings/fixture-retracted/',
+  ];
+
+  for (const width of [1366, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    let reference;
+    for (const route of routes) {
+      await page.goto(route);
+      const notice = page.getByRole('complementary', { name: 'Preview content notice' });
+      await expect(notice).toContainText('Fixture findings are synthetic development and test content.');
+      await expect(notice).toBeVisible();
+      await expect(page.locator('.site-header')).toBeVisible();
+      const active = page.locator('.primary-nav [aria-current="page"]');
+      if (route === '/') await expect(active).toHaveCount(0);
+      else await expect(active).toHaveAttribute('href', route.startsWith('/findings/') ? '/findings/' : route);
+
+      const masthead = await page.locator('.site-header').evaluate((header) => {
+        const style = (element, properties) => {
+          const computed = getComputedStyle(element);
+          return Object.fromEntries(properties.map((property) => [property, computed[property]]));
+        };
+        const seal = header.querySelector('.wordmark__seal');
+        const text = header.querySelector('.wordmark__text');
+        const nav = header.querySelector('.primary-nav');
+        const navLink = nav.querySelector('a');
+        return {
+          headerBackground: getComputedStyle(header).backgroundColor,
+          seal: style(seal, ['borderRadius', 'clipPath']),
+          wordmarkText: style(text, ['fontFamily', 'fontSize', 'fontWeight']),
+          navLinkTypography: style(navLink, ['fontFamily', 'fontSize', 'fontWeight']),
+        };
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBeLessThanOrEqual(width);
+
+      if (reference) expect(masthead, `${route} at ${width}px`).toEqual(reference);
+      else reference = masthead;
+    }
+  }
+
+  await page.setViewportSize({ width: 800, height: 900 });
+  const lines = await page.locator('.site-footer p').evaluate(element =>
+    element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight));
+  expect(lines).toBeLessThanOrEqual(2.1);
+});
+
 test('dataset credits appear once, with attribution and distinct terms links across findings', async ({ page }) => {
   const credit = 'Example Research Group. Synthetic observations, 2026 edition.';
   for (const path of ['/findings/fixture-supports/', '/findings/fixture-mixed/', '/sources/']) {

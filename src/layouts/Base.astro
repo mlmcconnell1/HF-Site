@@ -19,10 +19,10 @@ const isExcludedFromSearch = Astro.url.pathname === '/'
     <link rel="alternate" type="application/json" href="/evidence.json" title="Evidence index" />
     {(isFixtureSource || previewRole) && <meta name="robots" content="noindex,nofollow" />}
     {isExcludedFromSearch && <meta name="pagefind:exclude" />}
-    <meta name="theme-color" content="#f5f2eb" />
+    <meta name="theme-color" content="#102f4b" />
     <title>{title}</title>
   </head>
-  <body class:list={{ 'home-page': Astro.url.pathname === '/' }}>
+  <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     {(isFixtureSource || previewRole) && (
       <aside class="preview-notice" aria-label="Preview content notice">
@@ -38,10 +38,10 @@ const isExcludedFromSearch = Astro.url.pathname === '/'
         <nav class="primary-nav" aria-label="Main navigation">
           <a href="/findings/" aria-current={Astro.url.pathname.startsWith('/findings') ? 'page' : undefined}>Findings</a>
           <a href="/findings/#finding-search">Search</a>
-          <a href="/how-to-read/">How to read a finding</a>
+          <a href="/how-to-read/" aria-current={Astro.url.pathname === '/how-to-read/' ? 'page' : undefined}>How to read a finding</a>
           <a href="/glossary/" aria-current={Astro.url.pathname === '/glossary/' ? 'page' : undefined}>Glossary</a>
           {atlasAvailable && <a href="/localities/" aria-current={Astro.url.pathname === '/localities/' ? 'page' : undefined}>Localities</a>}
-          <a href="/about/">About</a>
+          <a href="/about/" aria-current={Astro.url.pathname === '/about/' ? 'page' : undefined}>About</a>
         </nav>
       </div>
     </header>
