@@ -170,6 +170,9 @@ qualification. Ask a policy reader whether the result supports a specific
 action in their community. Record errors, obstacles and time to find the
 evidence. Distinguish observed results from design judgments. Document
 the selected approach, including useful elements from the other concepts.
+Use the [comparison record and session sheet](topic-map.md#reader-exercise)
+to keep the D and study-card checks separate from the original concept
+comparison.
 
 ## Independent review by people and agents
 

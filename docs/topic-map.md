@@ -197,25 +197,8 @@ Before automating email, distinguish new releases from routine edits,
 group related findings and test how corrections and withdrawals reach
 readers. Keep previews and fixtures out of any mailing workflow.
 
-## Reader exercise
-
-Rotate the starting design across readers. Repeat these tasks in each
-design, on a phone and a larger display. Record the first action, time
-to answer, incorrect interpretations and a short quote explaining any
-difficulty. Ask readers to explain the result before asking which design
-they prefer.
-
-1. Find the following-year study. Does it show that adding beds caused a
-   change? What would the range of estimates allow?
-2. Find the comparison after a prior rise. Explain how the groups and
-   units differ from the first two studies.
-3. Locate the original question, citation and replay status. Quote a
-   finding with its most important qualification.
-
-Record the decision under `homelessness-facts-public-design-q6l.5`.
-Keep browser checks, editorial judgments and observations from real readers
-separate. The homepage selection is an editorial decision. Reader
-observations remain pending.
+The [reader exercise](#reader-exercise) includes the comparison protocol
+and answer key. Reader observations remain pending.
 
 ## First design review · 13 December 2026
 
@@ -255,3 +238,92 @@ or all three studies on the home and topic pages. They stack on phones.
   interpretation. It does not grant an assistant access to private data.
 - **For researchers** opens the original comparisons, estimates and
   reproduction details. The public archive remains pending.
+
+## Reader exercise
+
+**Prior evidence and decisions.** The [13 December walkthrough](#first-design-review--13-december-2026)
+is prototype inspection only; readers were not observed. On 13 December the
+owner chose C’s finding structure with B’s timeline, revised as D. On 15
+December the owner selected the two-column study cards and narrow updates
+column, independently of reader exercises. These choices stand pending
+review; neither is a reader-study finding.
+
+### Browser observations · 28 December 2026
+
+In Chromium with JavaScript disabled, open each finding directly with the
+comparison toolbar visible. The table gives the top of the chart and the
+evidence control in CSS pixels from the initial viewport top, rounded across
+the three studies. Tab counts start from a fresh page without using Skip.
+
+| Design | 360×850 chart | 360×850 evidence | 1366×850 chart | 1366×850 evidence | Tabs at either size |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 983–1095 | 1458–1612 | 858–948 | 1293–1383 | 11 |
+| B | 673–790 | 1176–1335 | 655–739 | 1006–1090 | 11 |
+| C | 516–602 | 1511–1639 | 228 | 845–867 | 10 |
+
+All 18 cases displayed the qualification and a caption mentioning zero.
+Enter revealed the original question, estimate summary, date, run ID and
+manifest digest. C placed charts highest. On phones B placed the evidence
+control highest, still below the first screen. Test a link to evidence near
+the chart in D. These checks cannot establish comprehension or reader speed.
+
+### Moderator guide
+
+Run `pnpm concepts --matched` with the local design inputs. Open the assigned
+route directly on `http://127.0.0.1:4360` because the root opens study cards.
+Compare A, B and C on the same three original unsheltered studies, question,
+qualification, caption, scope and citation. Exclude D and the fourth
+sheltered-count study. Use direct `/a/`, `/b/`, `/c/` routes at 360×850 and
+1366×850, with the same browser, zoom, input and starting page. Rotate design
+order A-B-C, B-C-A, C-A-B; rotate the three task orders independently. Do
+not impose a minimum respondent count.
+
+Start timing when the task is read; stop when the answer is given or the
+participant says they cannot complete it. Give no hints during the timed
+attempt. Record any hint, failure, wrong turn, first action and route.
+Repeat equally in every design and viewport:
+
+1. Find the following-year result: what range remains possible, and does it
+   show beds caused a change?
+2. Find the after-rise study: how do its groups and unit differ from the
+   first two?
+3. For the following-year finding, locate the evidence, then give the original
+   question, citation, replay status and qualified result. Record elapsed time
+   when evidence opens as well as when the task ends. Ask policy readers
+   whether the result justifies a particular action in their community.
+
+**Answer key.** Following-year: estimate −0.45, 95% interval −4.75 to +3.85
+people counted outside per 100 added year-round beds. Zero is included, so a
+small decrease or increase fits; causation is not established. Same-year is
++1.53, interval −1.01 to +4.07, also spanning zero. These are area-level
+count changes, not tracked people or a local prediction. After-rise compares
+areas with bed growth above 5% against areas within ±5%, after a prior rise;
+its outcome is later change per 100 initially unsheltered people, evaluated
+at the median starting rate, not beds per 100. Find the trial’s internal
+citation (question, date, run and manifest), retain its snapshot/observational
+qualification, and report publisher replay status (`partial` for the
+following-year result). No independent verification or public archive is
+provided here. See the [replay review](shelter-replay-review.md).
+
+**Session sheet.** Use an anonymous code and broad audience (general,
+press or policy). Record date, order, browser and input once per session.
+Keep names and identifiable quotations out of Git. Summarize times, errors
+and counts by condition under `q6l.5`, separating assisted attempts.
+
+| Design / viewport / task | First action and route | Seconds to evidence / finish or failure | Hints and wrong turns | Interpretation, citation and caveats missed | Focus or layout obstacles |
+| --- | --- | --- | --- | --- | --- |
+| | | | | | |
+
+**Separate D follow-up.** Compare `/d/` with `/d/cards/` after the A/B/C
+pass: ask what each study says and what remains uncertain before opening a
+finding; record time, errors and answer/qualification accuracy. Cards expose
+summaries before click; original D foregrounds one question. Do not pool
+these results with A/B/C.
+
+**Provisional expert view.** Keep D for findings and the owner-selected
+cards for home while evidence is gathered: they foreground question, answer,
+caveat and timing. Tradeoffs are denser cards and longer D pages versus
+easier pre-click comparison; A adds journal context, B foregrounds charts,
+C foregrounds policy/citation. These are hypotheses, not observations.
+Revisit the five-person wording with research review; the owner decides
+whether collected evidence warrants changing either choice.

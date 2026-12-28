@@ -4,8 +4,40 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { pages, serve } from '../concepts/review.mjs';
+import { pages, reviewPages, serve } from '../concepts/review.mjs';
 import { studies } from '../concepts/studies.mjs';
+
+test('matched review keeps evidence keyboard accessible on all three original designs', async t => {
+  const directory = process.env.FINDINGS_DIR || resolve('.astro/design-input');
+  const original = await studies(directory, null);
+  assert.equal(original.length, 3);
+  const output = await reviewPages(directory, ['--matched']);
+  assert.deepEqual(output, pages(original));
+  const server = serve(output).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  for (const width of [360, 1366]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const design of ['a', 'b', 'c']) {
+      for (const study of original) {
+        const path = '/' + design + '/' + study.id + '/';
+        await page.goto('http://127.0.0.1:' + server.address().port + path);
+        const summary = page.locator('#evidence summary');
+        const focused = () => summary.evaluate(el => el === document.activeElement);
+        for (let i = 0; i < 30 && !await focused(); i++) await page.keyboard.press('Tab');
+        assert.ok(await focused(), width + ' ' + path);
+        await page.keyboard.press('Enter');
+        const evidence = await page.locator('#evidence').innerText();
+        for (const value of [study.question, study.summary, study.run, study.manifest, study.date]) {
+          assert.ok(evidence.includes(value), width + ' ' + path + ' missing ' + value);
+        }
+      }
+    }
+  }
+});
 
 test('local concept review serves matched views and the reader glossary', async t => {
   const stories = await studies(process.env.FINDINGS_DIR || resolve('.astro/design-input'));

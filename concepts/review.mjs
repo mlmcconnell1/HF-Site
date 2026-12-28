@@ -81,10 +81,19 @@ export function serve(output) {
   });
 }
 
+export async function reviewPages(directory, args) {
+  if (args.length === 0) return pages(await studies(directory));
+  if (args.length === 1 && args[0] === '--matched') {
+    // Keep the original three studies even when the optional D input is installed.
+    return pages(await studies(directory, null));
+  }
+  throw new Error('Usage: pnpm concepts [--matched]');
+}
+
 if (import.meta.main) {
   const host = process.env.CONCEPT_HOST || '127.0.0.1';
   const port = Number(process.env.CONCEPT_PORT || 4360);
   const directory = process.env.FINDINGS_DIR || resolve('.astro/design-input');
-  const output = pages(await studies(directory));
+  const output = await reviewPages(directory, process.argv.slice(2));
   serve(output).listen(port, host, () => console.log('Local design review at http://' + host + ':' + port + '/'));
 }
