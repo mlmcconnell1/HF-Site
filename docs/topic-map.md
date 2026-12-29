@@ -186,8 +186,7 @@ active finding is available, use two reader guides with explicit labels.
 The selection approves the layout only. Publication still requires review
 of the actual text and release snapshot.
 
-Compare D with the **Study cards** trial. Ask readers to explain each
-result before opening the finding. Each card presents the question,
+In the **Study cards** trial, each card presents the question,
 illustration and the same bottom line as the full finding. On smaller
 screens updates follow the studies. On phones the cards stack.
 
@@ -204,8 +203,8 @@ Before automating email, distinguish new releases from routine edits,
 group related findings and test how corrections and withdrawals reach
 readers. Keep previews and fixtures out of any mailing workflow.
 
-The [reader exercise](#reader-exercise) includes the comparison protocol
-and answer key. Reader observations remain pending.
+The [reader exercise](#reader-exercise) preserves the optional comparison
+protocol and answer key.
 
 ## First design review · 13 December 2026
 
@@ -223,8 +222,7 @@ desktop. A brings warmth to a topic introduction, though the illustration
 occupies space that could show evidence. Test whether readers can explain
 the interval before giving the chart more prominence.
 
-**Reader observations.** Pending. Record which audience participated,
-the device, the tasks attempted, errors and the reasons for any selection.
+**Reader observations.** No reader sessions were recorded for this review.
 
 ## Owner review and revision D · 13 December 2026
 
@@ -252,8 +250,15 @@ or all three studies on the home and topic pages. They stack on phones.
 is prototype inspection only; readers were not observed. On 13 December the
 owner chose C’s finding structure with B’s timeline, revised as D. On 15
 December the owner selected the two-column study cards and narrow updates
-column, independently of reader exercises. These choices stand pending
-review; neither is a reader-study finding.
+column, independently of reader exercises.
+
+**Decision · 29 December 2026.** The owner confirmed revision D and Study
+cards for implementation, closing `q6l.5` on the design decision and
+technical review. The tradeoff is denser cards and longer finding pages
+in exchange for seeing the main result before opening a study and keeping
+its qualifications close to the evidence. Human comprehension remains
+untested. Handle [feedback after launch](site-direction.md#reader-feedback-after-launch--29-december-2026)
+as it arrives. The exercises below are optional.
 
 ### Browser observations · 28 December 2026
 
@@ -274,7 +279,7 @@ manifest digest. C placed charts highest. On phones B placed the evidence
 control highest, still below the first screen. Test a link to evidence near
 the chart in D. These checks cannot establish comprehension or reader speed.
 
-### Moderator guide
+### Optional moderator guide
 
 Run `pnpm concepts --matched` with the local design inputs. Open the assigned
 route directly on `http://127.0.0.1:4360` because the root opens study cards.
@@ -315,23 +320,17 @@ provided here. See the [replay review](shelter-replay-review.md).
 **Session sheet.** Use an anonymous code and broad audience (general,
 press or policy). Record date, order, browser and input once per session.
 Keep names and identifiable quotations out of Git. Summarize times, errors
-and counts by condition under `q6l.5`, separating assisted attempts.
+and counts by condition in the relevant feedback bead, separating assisted attempts.
 
 | Design / viewport / task | First action and route | Seconds to evidence / finish or failure | Hints and wrong turns | Interpretation, citation and caveats missed | Focus or layout obstacles |
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |
 
-**Separate D follow-up.** Compare `/d/` with `/d/cards/` after the A/B/C
-pass: ask what each study says and what remains uncertain before opening a
+**Optional homepage comparison.** Compare `/d/` with `/d/cards/` independently
+of A/B/C. Ask what each study says and what remains uncertain before opening a
 finding; record time, errors and answer/qualification accuracy. Cards expose
 summaries before click; original D foregrounds one question. Do not pool
 these results with A/B/C.
 
-**Provisional expert view.** Keep D for findings and the owner-selected
-cards for home while evidence is gathered: they foreground question, answer,
-caveat and timing. Tradeoffs are denser cards and longer D pages versus
-easier pre-click comparison; A adds journal context, B foregrounds charts,
-C foregrounds policy/citation. These are hypotheses, not observations.
-The owner decides whether reader evidence warrants changing either layout.
 Use the [shelter example](#shelter-example-for-editorial-review) for the
 limits of the trial wording.

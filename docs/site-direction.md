@@ -171,25 +171,27 @@ Place links for the press,
 agents and researchers together below the timeline. Keep the quote, its
 qualification and source together as ordinary selectable text.
 See [the owner review](topic-map.md#owner-review-and-revision-d--13-december-2026)
-for the reasoning and remaining reader checks.
+for the reasoning behind these choices.
 
-Compare the revision with the three original concepts. Use the same
-shelter studies, captions and qualifications on home, topic and finding
-pages at 360 px and desktop widths.
+## Reader feedback after launch · 29 December 2026
 
-1. **Editorial Research** emphasizes the masthead, typography and context.
-2. **Data Journalism** leads with annotated visuals and their interpretation.
-3. **Public Policy Review** emphasizes comparison, policy limits and citation.
+Proceed with the selected design. Implementation and launch can proceed
+without a formal reader study. Existing accessibility, evidence and
+publication checks still apply.
 
-Ask a general reader to explain what was learned and what remains uncertain.
-Ask a reporter to find a chart and quote the finding without losing its
-qualification. Ask a policy reader whether the result supports a specific
-action in their community. Record errors, obstacles and time to find the
-evidence. Distinguish observed results from design judgments. Document
-the selected approach, including useful elements from the other concepts.
-Use the [comparison record and session sheet](topic-map.md#reader-exercise)
-to keep the D and study-card checks separate from the original concept
-comparison.
+As feedback arrives from the public, journalists and policy readers, look
+for misunderstandings about uncertainty, quotes that lose a qualification,
+unsupported local conclusions and barriers to finding or using evidence.
+One report can reveal a problem worth fixing.
+
+For each actionable issue, open or update a bead with the affected page,
+the task, an anonymized account of the difficulty and a way to check the
+fix. Keep contact details and identifying quotes out of Git. Separate what
+the reader reported from our interpretation. Verify the change against the
+original task and record the result in that bead.
+
+Use the [optional reader exercise](topic-map.md#reader-exercise) if a
+specific question calls for a structured comparison.
 
 ## Independent review by people and agents
 
