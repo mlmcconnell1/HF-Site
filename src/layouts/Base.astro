@@ -7,6 +7,7 @@ const isExcludedFromSearch = Astro.url.pathname === '/'
   || Astro.url.pathname === '/404'
   || Astro.url.pathname === '/404.html'
   || Astro.url.pathname === '/findings/'
+  || Astro.url.pathname === '/press/'
   || /^\/findings\/(?:verdict|status)\//.test(Astro.url.pathname);
 ---
 
@@ -63,6 +64,7 @@ const isExcludedFromSearch = Astro.url.pathname === '/'
           <a href="/sources/">Data sources</a>
           <a href="/evidence.json">Evidence index (JSON)</a>
           <a href="/changes/">Publication history</a>
+          <a href="/press/">Press and policy</a>
           <a href="/request/">Request a question</a>
         </nav>
       </div>

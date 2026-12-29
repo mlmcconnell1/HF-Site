@@ -3,6 +3,26 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runVerification } from '../scripts/lib/package-assets.mjs';
 import { projectEvidenceRecord } from '../src/lib/discovery-projection.mjs';
+import { citationSource } from '../src/lib/site-routes.ts';
+
+test('citation addresses distinguish public releases from local and hosted previews', t => {
+  const original = process.env;
+  t.after(() => { process.env = original; });
+  const path = '/findings/study/';
+  for (const [source, role, origin, published] of [
+    ['content', '', 'https://research.example.org', true],
+    ['content', '', '', false],
+    ['content', '', 'http://localhost:4321', false],
+    ['content', 'research', 'https://research.example.org', false],
+    ['content', 'publication', 'https://research.example.org', false],
+    ['fixtures', '', 'https://research.example.org', false],
+  ]) {
+    process.env = { ...original, PUBLIC_SITE_ORIGIN: origin, SITE_URL: '', HF_SITE_PREVIEW_ROLE: role, FINDINGS_SOURCE: source };
+    const { url, warning } = citationSource('study');
+    assert.equal(url, published ? origin + path : path);
+    assert.equal(Boolean(warning), !published);
+  }
+});
 
 const schema = JSON.parse(await readFile(new URL('../docs/site-evidence-discovery.schema.json', import.meta.url)));
 const packages = await runVerification({ root: process.cwd(), source: 'fixtures' });

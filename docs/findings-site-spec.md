@@ -221,6 +221,7 @@ Any failure stops the build with a message naming the slug and field.
 | --- | --- |
 | `/` | Up to six active study cards by latest history entry regardless of verdict, two reader guides when empty, and a narrow updates column showing the latest status of up to four records including replacements and retractions |
 | `/findings/` | Full index with filters (§7) |
+| `/press/` | Current public findings with links to qualified excerpts, dated citations, chart credits, reuse terms and contact instructions |
 | `/findings/<slug>/` | Finding page (§6) |
 | `/findings/<slug>/data/<file>.csv` and `/figures/<file>.svg` | Static package assets |
 | `/findings/<slug>/provenance.json` | Static provenance sidecar |
@@ -264,7 +265,8 @@ No route is ever removed. If a route must change, add a permanent redirect in
    Each structured status appears once.
 7. `HistoryList`
 8. `CiteThis`: a plain-text citation with title, site name, URL, published
-    date, run id, and DOI if any, plus a copy button
+    date, run id, and DOI if any. Keep the qualified excerpt and source
+    selectable without JavaScript. Link from `/press/` to the current record.
 
 The narrative body must contain the "What this doesn't mean" section (PS §11
 item 6). The build warns, not fails, if no heading matches that text. The

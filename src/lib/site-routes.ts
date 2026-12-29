@@ -24,6 +24,23 @@ export function canonicalOrigin(fallback = 'http://localhost:4321'): string {
   return url.origin;
 }
 
+/** Only cite an absolute address when this build has a public destination. */
+export function citationSource(slug: string) {
+  const path = `/findings/${slug}/`;
+  const origin = canonicalOrigin('');
+  if (process.env.FINDINGS_SOURCE === 'fixtures') {
+    return { url: path, warning: 'Synthetic fixture · for demonstration only.' };
+  }
+  if (process.env.HF_SITE_PREVIEW_ROLE) {
+    const label = process.env.HF_SITE_PREVIEW_ROLE === 'research' ? 'Research draft' : 'Publication review';
+    return { url: path, warning: `${label} · preview only. Do not cite as a public release.` };
+  }
+  if (!origin || ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname)) {
+    return { url: path, warning: 'Local preview · no public citation URL.' };
+  }
+  return { url: new URL(path, origin).href, warning: null };
+}
+
 export function xmlEscape(value: string): string {
   return value.replace(/[<>&"']/g, (character) => ({
     '<': '&lt;',

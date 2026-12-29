@@ -1,0 +1,98 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { bottomLine } from '../lib/bottom-line';
+import { cardInterpretation } from '../lib/markdown';
+import { citationSource } from '../lib/site-routes';
+
+interface Props { finding: CollectionEntry<'findings'>; doi?: string | null }
+
+const { finding, doi } = Astro.props;
+const data = finding.data;
+const activeData = data.status === 'active' && data.distribution_status !== 'private' ? data : null;
+const excerpt = activeData ? bottomLine(activeData) : null;
+const interpretation = excerpt ? cardInterpretation(finding.body ?? '') : [];
+const latest = activeData?.history.at(-1);
+const { url: permalink, warning: previewLabel } = citationSource(data.slug);
+const dateLabel = latest
+  ? new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(latest.published_at))
+  : '';
+const changeNotes = activeData?.history.flatMap((event) => event.change_note ? [{ date: event.published_at, note: event.change_note }] : []) ?? [];
+const replayCautions = activeData ? [
+  activeData.execution_status !== 'complete' ? `Execution ${activeData.execution_status.replaceAll('_', ' ')}.` : null,
+  !['pass', 'not_applicable', 'none'].includes(activeData.diagnostics_status) ? `Diagnostics ${activeData.diagnostics_status.replaceAll('_', ' ')}.` : null,
+  activeData.findings_status !== 'all_evaluated' ? `Evaluation ${activeData.findings_status.replaceAll('_', ' ')}.` : null,
+  activeData.distribution_status !== 'full' ? `Distribution ${activeData.distribution_status.replaceAll('_', ' ')}.` : null,
+  activeData.robustness_status === 'incomplete' ? 'Robustness checks are incomplete.' : null,
+  activeData.robustness_status === 'fragile' ? 'Robustness is marked fragile.' : null,
+  activeData.robustness_status === 'uninformative' ? 'Robustness is uninformative.' : null,
+  activeData.lock_status.status !== 'matched' ? `Recipe lock ${activeData.lock_status.status}.` : null,
+].filter((caution): caution is string => Boolean(caution)) : [];
+---
+
+{activeData && excerpt && latest && (
+  <article class="press-excerpt" aria-labelledby={`press-excerpt-${activeData.slug}`}>
+    <h3 id={`press-excerpt-${activeData.slug}`}>{activeData.question}</h3>
+    <blockquote>
+      {previewLabel && <p class="press-excerpt__preview">{previewLabel}</p>}
+      <p>{excerpt}</p>
+    </blockquote>
+    <dl class="press-excerpt__context">
+      <div>
+        <dt>Scope</dt>
+        <dd>{activeData.geographies}</dd>
+      </div>
+      {activeData.limitations.length > 0 && (
+        <div>
+          <dt>Limitations</dt>
+          <dd><ul>{activeData.limitations.map((limitation) => <li>{limitation}</li>)}</ul></dd>
+        </div>
+      )}
+    </dl>
+    <p class="press-excerpt__guidance">
+      An observed association alone does not establish that one change caused another.
+      This finding does not by itself establish what would happen in a particular locality.
+    </p>
+    {interpretation.length > 0 && (
+      <section class="press-excerpt__interpretation" aria-label="Our interpretation">
+        <h4>Our interpretation</h4>
+        {interpretation.map((paragraph) => <p>{paragraph}</p>)}
+      </section>
+    )}
+    {changeNotes.length > 0 && (
+      <section class="press-excerpt__changes" aria-label="Publication corrections and changes">
+        <h4>Corrections and publication changes</h4>
+        <ul>{changeNotes.map(({ date, note }) => <li><time datetime={date}>{new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date))}</time>: {note}</li>)}</ul>
+      </section>
+    )}
+    <section class="press-excerpt__citation" aria-label="Citation and replay identity">
+      <h4>{previewLabel ? 'Preview source' : 'Citation'}</h4>
+      <p id="citation-text">{activeData.title} · HHP-Lab Findings · {previewLabel ? 'Preview' : 'Published'} {dateLabel}. Run {latest.run_id}. Bundle manifest SHA-256 {latest.manifest_sha256}. {permalink}{doi && ` DOI ${doi}.`}</p>
+      <p>Publisher replay · {activeData.reproducibility.replaceAll('_', ' ')}. {replayCautions.join(' ')}</p>
+    </section>
+  </article>
+)}
+
+<style>
+  .press-excerpt {
+    margin-block: 1.25rem;
+    padding: 1rem 1.15rem;
+    border-left: 6px solid var(--navy, #17324d);
+    background: #f1f5f8;
+    color: var(--ink, #202a32);
+  }
+
+  h3 { margin: 0 0 .8rem; color: var(--navy, #17324d); font-size: 1.2rem; }
+  h4 { margin: 1rem 0 .35rem; color: var(--navy, #17324d); font-size: 1rem; }
+  blockquote { margin: 0; font-size: 1.08rem; font-weight: 650; }
+  blockquote p { margin: 0; }
+  .press-excerpt__context { margin: 1rem 0; }
+  .press-excerpt__context > div { margin-top: .65rem; }
+  dt { font-weight: 700; }
+  dd { margin: .2rem 0 0; }
+  dd ul, .press-excerpt__changes ul { margin: .3rem 0 0; padding-left: 1.25rem; }
+  .press-excerpt__guidance, .press-excerpt__interpretation p, .press-excerpt__changes li,
+  .press-excerpt__citation p { margin: .45rem 0; }
+  .press-excerpt__guidance { padding-top: .75rem; border-top: 1px solid #c5d0d8; }
+  .press-excerpt__preview { margin: 0 0 .65rem; font-weight: 700; }
+  .press-excerpt__citation { overflow-wrap: anywhere; }
+</style>

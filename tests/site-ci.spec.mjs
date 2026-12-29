@@ -31,7 +31,7 @@ test('reader summaries preserve the published range and respect an editorial omi
   await page.goto(href);
   await expect(page.locator('h1 + .finding-bottom-line .finding-headline')).toHaveText(range);
   await expect(page.locator('.finding-headline')).toHaveCount(1);
-  await page.locator('a[href="#research-details"]').focus();
+  await page.getByRole('link', { name: 'Jump to evidence files and research details' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#research-details')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -51,11 +51,59 @@ test('reader summaries preserve the published range and respect an editorial omi
   await page.close();
 });
 
+test('press readers can select a qualified, dated result and inspect paired downloads without scripts', async ({ browser, request }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 360, height: 800 } });
+  await page.goto('/');
+  await page.locator('main a[href="/press/"]').click();
+  const links = page.locator('main a[href$="/#press"]');
+  const expected = fixtures.filter(f => f.status === 'active').map(f => `/findings/${f.slug}/#press`).sort();
+  expect((await links.evaluateAll(nodes => nodes.map(a => a.getAttribute('href')))).sort()).toEqual(expected);
+  await page.locator('main a[href="/findings/fixture-verdict-change/#press"]').click();
+  const excerpt = page.locator('.press-excerpt');
+  const selected = await excerpt.evaluate(el => {
+    const selection = window.getSelection();
+    selection.selectAllChildren(el);
+    return selection.toString();
+  });
+  for (const part of ['Synthetic fixture', 'The latest synthetic release supports the example claim.',
+    'not a result about real communities', 'Synthetic example regions', 'association', 'caus',
+    'A later synthetic release changed the example verdict.', 'November 29, 2026',
+    'synthetic-fixture-verdict-change-run-001', '8bc91dc63001c2d1', '/findings/fixture-verdict-change/']) {
+    expect(selected).toContain(part);
+  }
+  expect(selected).not.toMatch(/localhost|127\.0\.0\.1|run-001-prior/);
+  await expect(page.locator('[data-copy-citation-target]')).toHaveCount(0);
+  await page.goto('/findings/fixture-supports/#press');
+  const assets = page.locator('.press-assets');
+  await expect(assets).toContainText(/republish|republication/i);
+  await expect(assets.locator('a[href^="#dataset-credit"]').first()).toBeVisible();
+  for (const ext of ['svg', 'csv']) {
+    const file = assets.locator(`a[download][href$=".${ext}"]`);
+    await expect(file).toHaveCount(1);
+    const href = await file.getAttribute('href');
+    expect(href).toBe(await page.locator(ext === 'svg' ? 'figure img' : 'figure a').first().getAttribute(ext === 'svg' ? 'src' : 'href'));
+    expect((await request.get(href)).status()).toBe(200);
+  }
+  await page.locator('#press a[href="/about/#contact-title"]').click();
+  await expect(page.locator('#contact-title')).toBeVisible();
+  await expect(page.locator('main a[href^="https://github.com/mlmcconnell1/HF-Site/issues/new"]')).toHaveCount(1);
+  await page.goto('/findings/fixture-inconclusive-no-refs/#press');
+  await expect(page.locator('.press-excerpt')).toHaveCount(0);
+  await expect(page.locator('#citation-text')).toContainText('Preview only');
+  for (const status of ['superseded', 'retracted']) {
+    await page.goto(`/findings/fixture-${status}/#press`);
+    await expect(page.locator('.notice--caution')).toBeVisible();
+    await expect(page.locator('.press-excerpt, .press-assets, a[download]')).toHaveCount(0);
+  }
+  await page.close();
+});
+
 test('fixture preview keeps the shared masthead consistent and fits desktop and mobile widths', async ({ page }) => {
   const routes = [
     '/',
     '/findings/',
     '/how-to-read/',
+    '/press/',
     '/findings/fixture-supports/',
     '/findings/fixture-retracted/',
   ];
@@ -70,7 +118,7 @@ test('fixture preview keeps the shared masthead consistent and fits desktop and 
       await expect(notice).toBeVisible();
       await expect(page.locator('.site-header')).toBeVisible();
       const active = page.locator('.primary-nav [aria-current="page"]');
-      if (route === '/') await expect(active).toHaveCount(0);
+      if (route === '/' || route === '/press/') await expect(active).toHaveCount(0);
       else await expect(active).toHaveAttribute('href', route.startsWith('/findings/') ? '/findings/' : route);
 
       const masthead = await page.locator('.site-header').evaluate((header) => {
@@ -280,10 +328,11 @@ test('search UI finds question text and run IDs, narrows by verdict, and returns
   const verdict = page.locator('[data-pagefind-control="verdict"]');
   await expect(verdict.locator('option[value="supports_claim"]')).toHaveCount(1);
   await query.fill('synthetic');
-  await expect(results.locator('a').first()).toBeVisible();
+  // Wait for the broader query to replace the single run-ID match.
+  await expect(results.locator('a[href="/findings/fixture-inconclusive/"]')).toBeVisible();
   await verdict.selectOption('supports_claim');
-  await expect(results.locator('a')).toHaveCount(1);
-  await expect(results.locator('a')).toHaveAttribute('href', '/findings/fixture-supports/');
+  const supported = fixtures.filter(f => f.headline_verdict === 'supports_claim').map(f => `/findings/${f.slug}/`).sort();
+  await expect.poll(() => results.locator('a').evaluateAll(nodes => nodes.map(a => a.getAttribute('href')).sort())).toEqual(supported);
 
   const status = page.locator('[data-pagefind-control="status"]');
   await verdict.selectOption('');
@@ -326,7 +375,7 @@ test('search excludes home, index, and static browse routes', async ({ page }) =
 
 test('axe reports no serious or critical violations on public pages and every fixture type', async ({ page }) => {
   test.setTimeout(60_000);
-  const routes = ['/', '/findings/', '/how-to-read/', '/glossary/', '/topics/shelter-and-temporary-housing/', '/backing-notes/fixture-verdict-change/', ...fixtures.map((finding) => `/findings/${finding.slug}/`)];
+  const routes = ['/', '/press/', '/findings/', '/how-to-read/', '/glossary/', '/topics/shelter-and-temporary-housing/', '/backing-notes/fixture-verdict-change/', ...fixtures.map((finding) => `/findings/${finding.slug}/`)];
   for (const route of routes) {
     await page.goto(route);
     const results = await new AxeBuilder({ page }).analyze();

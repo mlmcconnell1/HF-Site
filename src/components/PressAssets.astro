@@ -1,0 +1,44 @@
+---
+import type { MarkdownFigure } from '../lib/markdown';
+import { citationSource } from '../lib/site-routes';
+import { availablePressAssets, type VerifiedPackage } from '../lib/press-assets';
+
+interface Props {
+  record: VerifiedPackage;
+  figures: MarkdownFigure[];
+  question: string;
+  publishedAt: string;
+}
+
+const { record, figures, question, publishedAt } = Astro.props;
+const assets = availablePressAssets(record, figures);
+const date = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(publishedAt));
+const citation = citationSource(record.slug);
+---
+<section class="press-assets" aria-labelledby="press-assets-title">
+  <h3 id="press-assets-title">Charts and plotted data</h3>
+  {assets.length > 0 ? <>
+    <p>A download alone does not give permission to republish or adapt a chart.
+      Check the terms for the chart and its data. If reuse rights are unclear, ask before publishing.</p>
+    {assets.map((asset) => <article>
+      <h4>{asset.title}</h4>
+      <p class="press-assets__credit">HHP-Lab Findings · {question} · {citation.warning ? 'Preview' : 'Published'} {date} · Run {record.provenance.bundle!.run_id} · {citation.url}</p>
+      <ul class="press-assets__links">
+        <li><a href={asset.chartHref} download>Download chart (SVG)</a></li>
+        <li><a href={asset.dataHref} download>Download plotted data (CSV)</a></li>
+      </ul>
+      {asset.terms.length > 0 && <p class="press-assets__terms">Relevant terms: {asset.terms.map((term, index) => <>{index > 0 && ', '}<a href={term.href}>{term.label}</a></>)}</p>}
+      {!asset.terms.length && <p>No chart-specific reuse terms are supplied here.</p>}
+    </article>)}
+  </> : <p>No eligible chart and data downloads are available.</p>}
+  {Boolean(record.sourceCredits?.sources?.length) && <p><a href="#dataset-credits-title">Dataset credits, terms and modification notices</a></p>}
+  <p><a href="#research-details">View publication provenance and evidence</a></p>
+</section>
+<style>
+  .press-assets article { margin-block: 1rem; padding-block: .75rem; border-top: 1px solid var(--color-border, #8b929b); }
+  .press-assets h3, .press-assets h4 { margin-block: .5rem; }
+  .press-assets__credit, .press-assets__terms { line-height: 1.5; overflow-wrap: anywhere; }
+  .press-assets__links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding-inline-start: 1.25rem; }
+  .press-assets a { text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .16em; }
+  .press-assets a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+</style>

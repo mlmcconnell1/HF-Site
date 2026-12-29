@@ -5,10 +5,12 @@ import Notice from '../../components/Notice.astro';
 import ResearchDetails from '../../components/ResearchDetails.astro';
 import RelatedQuestions from '../../components/RelatedQuestions.astro';
 import IndependentReview from '../../components/IndependentReview.astro';
+import PressExcerpt from '../../components/PressExcerpt.astro';
+import PressAssets from '../../components/PressAssets.astro';
 import VerdictToken from '../../components/VerdictToken.astro';
 import { getVerdict } from '../../lib/verdicts';
 import { renderPublicationMarkdown } from '../../lib/markdown';
-import { canonicalOrigin } from '../../lib/site-routes';
+import { citationSource } from '../../lib/site-routes';
 import { stripEmbeddedCreditSection } from '../../../scripts/lib/source-credits.mjs';
 import DatasetCredit from '../../components/DatasetCredit.astro';
 import { bottomLine } from '../../lib/bottom-line';
@@ -100,8 +102,7 @@ const rendered = isRetracted ? null : await renderPublicationMarkdown(stripEmbed
 const narrativeHtml = rendered?.narrativeHtml ?? '';
 const caveatHtml = rendered?.caveatHtml ?? '';
 const researchHtml = rendered?.researchHtml ?? '';
-const currentUrl = new URL(`/findings/${data.slug}/`, canonicalOrigin()).toString();
-const doi = !isRetracted ? record.provenance.bundle.doi : null;
+const citation = citationSource(data.slug);
 const bundle = !isRetracted ? record.provenance.bundle : null;
 const sourceCredits = !isRetracted ? record.sourceCredits : null;
 for (const warning of sourceCredits?.warnings ?? []) console.warn(`[${data.slug}] source credits: ${warning}`);
@@ -120,7 +121,7 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
     {verdictLabel && <span class="sr-only" aria-hidden="true" data-pagefind-meta="verdict label">{verdictLabel}</span>}
     <span class="sr-only" aria-hidden="true" data-pagefind-meta="published date">{latestDate}</span>
     <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span> Publication record</p>
-    <header class="finding-header">
+    <header class="finding-header" id={canReview ? undefined : 'press'}>
       <h1>{data.question}</h1>
       {data.status === 'superseded' && replacement && (
         <Notice title="This finding has been superseded" tone="caution">
@@ -152,7 +153,10 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
         {data.limitations.length > 0 && <div><dt>Key limit</dt><dd>{data.limitations[0]}</dd></div>}
       </dl>
     )}
-    {!isRetracted && <nav class="finding-evidence-jump" aria-label="Evidence navigation"><a href="#research-details">Jump to evidence files and research details</a></nav>}
+    {!isRetracted && <nav class="finding-evidence-jump" aria-label="Evidence navigation">
+      {canReview && <a href="#press">Citation and reuse</a>}
+      <a href="#research-details">Jump to evidence files and research details</a>
+    </nav>}
 
     {attention && (
       <section class="status-strip" aria-labelledby="status-strip-title">
@@ -208,6 +212,16 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
         )}
 
         {canReview && <RelatedQuestions {finding} {allFindings} />}
+        {canReview && (
+          <section id="press" aria-labelledby="press-title" data-pagefind-ignore>
+            <h2 id="press-title">For the press and policymakers</h2>
+            {bottomLineText
+              ? <PressExcerpt {finding} doi={bundle.doi} />
+              : <p>No standalone summary is available. Read the <a href="#main-content">full finding</a> and its limitations before using the <a href="#citation-title">citation</a>.</p>}
+            <PressAssets {record} figures={rendered?.figures ?? []} question={data.question} publishedAt={latest.published_at} />
+            <p><a href="#history-title">Check publication history</a> · <a href="/about/#contact-title">Press and reuse inquiries</a></p>
+          </section>
+        )}
         {hasNotes && (
           <nav class="finding-evidence" aria-label="Methods and reproduction">
             <a href={`/backing-notes/${data.slug}/`}>How we tested this finding</a>
@@ -283,17 +297,12 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
     )}
 
     {data.distribution_status !== 'private' && <p><a href={`/findings/${data.slug}/evidence.json`}>Machine-readable {isRetracted ? 'withdrawal record' : 'evidence'} (JSON)</a></p>}
-    {!isRetracted && <section class="citation" aria-labelledby="citation-title">
-      <h2 id="citation-title">Cite this finding</h2>
-      <p id="citation-text">{data.title}. HHP-Lab Findings. {currentUrl} Published {latestDate}. Run {bundle.run_id}.{doi && ` DOI: ${doi}.`}</p>
-      <p><a href={currentUrl}>{currentUrl}</a></p>
-      <button class="citation-copy" type="button" data-copy-citation-target="citation-text" hidden>Copy citation</button>
-      <span class="citation-copy-feedback" data-copy-citation-feedback aria-live="polite"></span>
+    {!isRetracted && data.distribution_status !== 'private' && (!canReview || !bottomLineText) && <section class="citation" aria-labelledby="citation-title">
+      <h2 id="citation-title">{data.status === 'superseded' ? 'Superseded record' : 'Cite this finding'}</h2>
+      <p id="citation-text">{citation.warning && 'Preview only. '}{data.status === 'superseded' && 'Superseded. '}{data.title}. HHP-Lab Findings. {citation.url} · {latestDate}. Run {bundle.run_id}. Manifest SHA-256 {bundle.manifest_sha256}.{bundle.doi && ` DOI ${bundle.doi}.`}</p>
     </section>}
   </article>
 </Finding>
-
-<script src="../../scripts/citation-copy.ts"></script>
 
 <style is:global>
   .finding-page { --reading-measure: 43rem; }
@@ -312,7 +321,8 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
   .finding-context div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .25rem .7rem; }
   .finding-context dt { color: var(--muted); font-size: .7rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
   .finding-context dd { margin: 0; color: var(--ink-soft); font-size: .84rem; line-height: 1.5; }
-  .finding-evidence-jump { margin: 1.1rem 0 2rem; font-size: .85rem; font-weight: 700; }
+  .finding-evidence-jump { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 1.1rem 0 2rem; font-size: .9rem; font-weight: 700; }
+  #press, .citation { overflow-wrap: anywhere; }
   .history-list { display: grid; gap: 0; margin: 1rem 0 0; padding: 0 0 0 1.2rem; border-left: 2px solid var(--rule-dark); list-style: none; }
   .history-list li { position: relative; display: block; padding: .2rem 0 1.1rem; border: 0; font-size: .82rem; }
   .history-list li::before { position: absolute; top: .25rem; left: -1.52rem; width: .5rem; height: .5rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); content: ''; }
@@ -347,8 +357,6 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
   .citation h2 { margin-top: 0; font-size: 1.35rem; }
   .citation p { font-size: .82rem; }
   .citation p:last-child { margin-bottom: 0; }
-  .citation-copy { min-height: 2.5rem; padding: .5rem .8rem; border: 1px solid var(--rule-dark); color: var(--ink); background: var(--white); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
-  .citation-copy-feedback { margin-left: .6rem; color: var(--muted); font-size: .78rem; }
   @media (max-width: 520px) {
     .finding-bottom-line { padding: 1rem 1.05rem; }
     .finding-context div { grid-template-columns: 1fr; gap: .15rem; }

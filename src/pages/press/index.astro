@@ -1,0 +1,60 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { latestPublicationFirst } from '../../lib/findings';
+import { getVerdict } from '../../lib/verdicts';
+
+const entries = (await getCollection('findings'))
+  .filter(({ data }) => data.status === 'active' && data.distribution_status !== 'private')
+  .sort(latestPublicationFirst);
+const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+---
+
+<Base title="Press and policy | HHP-Lab Findings" description="Find a dated citation, the limits of a finding and available chart credits and data.">
+  <div class="page-wrap press">
+    <p class="eyebrow">Reporting on the research</p>
+    <h1>Press and policy</h1>
+    <p>Choose a question to find the result, its limits and a dated source. Check the
+      <a href="/changes/">publication history</a> for corrections and withdrawals before quoting a finding.</p>
+    {entries.length ? (
+      <section aria-labelledby="current-title">
+        <h2 id="current-title">Current findings</h2>
+        <ul>
+          {entries.map(({ data }) => {
+            const latest = data.history.at(-1)!;
+            return <li>
+              <time datetime={latest.published_at}>{date.format(new Date(latest.published_at))}</time>
+              <div>
+                <a href={`/findings/${data.slug}/#press`}>{data.question}</a>
+                <p>{getVerdict(data.headline_verdict).label} · {data.geographies}</p>
+                {latest.change_note && <p><strong>Update</strong> · {latest.change_note}</p>}
+              </div>
+            </li>;
+          })}
+        </ul>
+      </section>
+    ) : <p>There are no current findings to cite.</p>}
+    <section class="guidance" aria-labelledby="reuse-title">
+      <h2 id="reuse-title">Before using a chart</h2>
+      <p>Check the chart credit, source terms and modification notices on the finding.
+        A download alone does not establish permission to republish. For a reuse inquiry,
+        include the finding link, chart title and how you intend to use it.</p>
+      <a href="/about/#contact-title">Press and reuse inquiries</a>
+    </section>
+    <p><a href="/how-to-read/">How to read a finding</a> · <a href="/findings/">Browse all findings</a></p>
+  </div>
+</Base>
+
+<style>
+  .press { max-width: 52rem; padding-block: 2.5rem 5rem; overflow-wrap: anywhere; }
+  h1, h2, li a { color: var(--navy); font-family: var(--serif); font-weight: 400; line-height: 1.2; }
+  h1 { font-size: clamp(2.4rem, 6vw, 4rem); margin: .4rem 0 1rem; }
+  h2 { margin: 2rem 0 .75rem; font-size: 1.7rem; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 1rem; border-top: 1px solid var(--rule); padding: 1.25rem 0; }
+  li a { font-size: 1.35rem; text-decoration-thickness: .06em; text-underline-offset: .17em; }
+  li p, time { margin: .4rem 0 0; color: var(--ink-soft); font-size: .92rem; }
+  .guidance { margin-block: 2rem; padding: 1.25rem; background: #e2ebf6; border-left: 8px solid #195291; }
+  .guidance h2 { margin-top: 0; }
+  @media (max-width: 36rem) { li { grid-template-columns: 1fr; gap: .35rem; } }
+</style>
