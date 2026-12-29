@@ -11,6 +11,7 @@ import { renderPublicationMarkdown } from '../../lib/markdown';
 import { canonicalOrigin } from '../../lib/site-routes';
 import { stripEmbeddedCreditSection } from '../../../scripts/lib/source-credits.mjs';
 import DatasetCredit from '../../components/DatasetCredit.astro';
+import { bottomLine } from '../../lib/bottom-line';
 // @ts-ignore The package verifier is a build-time ESM helper shared with the asset hooks.
 import { getFigureMetadata, runVerification } from '../../../scripts/lib/package-assets.mjs';
 
@@ -49,6 +50,7 @@ const latestDate = dateLabel(latest.published_at);
 const headline = data.headline_verdict === 'mixed' ? data.base_verdict : data.headline_verdict;
 const verdictLabel = data.headline_verdict ? getVerdict(data.headline_verdict).label : null;
 const verdictSentence = !isRetracted ? getVerdict(headline).sentence : null;
+const bottomLineText = bottomLine(data);
 const changeTime = Date.parse(latest.published_at);
 const now = new Date();
 const noteCutoff = new Date(now);
@@ -120,23 +122,37 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
     <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span> Publication record</p>
     <header class="finding-header">
       <h1>{data.question}</h1>
+      {data.status === 'superseded' && replacement && (
+        <Notice title="This finding has been superseded" tone="caution">
+          <p>This release has been replaced by <a href={`/findings/${replacement.data.slug}/`}>{replacement.data.question}</a>. The replacement is currently <strong>{replacement.data.status}</strong>.</p>
+          {recentChangeLabel && <p>{recentChangeLabel}</p>}
+        </Notice>
+      )}
+      {bottomLineText && (
+        <section class="finding-bottom-line" aria-labelledby="finding-bottom-line-title">
+          <h2 id="finding-bottom-line-title">The bottom line</h2>
+          <p class="finding-headline">{bottomLineText}</p>
+        </section>
+      )}
       <div class="finding-verdict" aria-label={isRetracted ? 'Publication lifecycle' : 'Published verdict'}>
         <VerdictToken verdict={isRetracted ? 'retracted' : data.headline_verdict} />
         {data.headline_verdict === 'mixed' && <span class="finding-base-verdict"><span>Base verdict</span><VerdictToken verdict={data.base_verdict} /></span>}
       </div>
       {!isRetracted && verdictSentence && <p class="finding-verdict-sentence">{verdictSentence}</p>}
-      {!isRetracted && <p class="finding-headline">{data.headline_text}</p>}
+      {!isRetracted && !bottomLineText && <p class="finding-headline">{data.headline_text}</p>}
       {isRetracted && <p class="tombstone-title">{data.title}</p>}
     </header>
 
-    {data.status === 'superseded' && replacement && (
-      <Notice title="This finding has been superseded" tone="caution">
-        <p>This release has been replaced by <a href={`/findings/${replacement.data.slug}/`}>{replacement.data.question}</a>. The replacement is currently <strong>{replacement.data.status}</strong>.</p>
-        {recentChangeLabel && <p>{recentChangeLabel}</p>}
-      </Notice>
-    )}
     {isRetracted && <Notice title="This publication was retracted" tone="caution"><p>{data.retraction_note}</p></Notice>}
     {recentChangeLabel && data.status !== 'superseded' && <Notice title="Recent publication change"><p>{recentChangeLabel}</p></Notice>}
+
+    {!isRetracted && (
+      <dl class="finding-context">
+        <div><dt>Study scope</dt><dd>{data.geographies}</dd></div>
+        {data.limitations.length > 0 && <div><dt>Key limit</dt><dd>{data.limitations[0]}</dd></div>}
+      </dl>
+    )}
+    {!isRetracted && <nav class="finding-evidence-jump" aria-label="Evidence navigation"><a href="#research-details">Jump to evidence files and research details</a></nav>}
 
     {attention && (
       <section class="status-strip" aria-labelledby="status-strip-title">
@@ -153,8 +169,10 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
           <ol class="history-list">
             {data.history.map((entry) => (
               <li>
-                <time datetime={entry.published_at}>{dateLabel(entry.published_at)}</time>
-                <span>{entry.status.charAt(0).toUpperCase() + entry.status.slice(1)}</span>
+                <div class="history-entry-meta">
+                  <time class="history-entry-time" datetime={entry.published_at}>{dateLabel(entry.published_at)}</time>
+                  <span class="history-entry-status">Status: {entry.status}</span>
+                </div>
                 {entry.change_note && <p>{entry.change_note}</p>}
               </li>
             ))}
@@ -196,7 +214,7 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
             <a href={bundle.public_url} rel="noopener noreferrer">Open the research bundle</a>
           </nav>
         )}
-        <ResearchDetails summary="Research details">
+        <ResearchDetails summary="Research details" summaryId="research-details">
           <div data-pagefind-weight="0.3">
           {!attention && <>
             <dl class="status-details">{statuses.map(([label, value]) => <div><dt>{label}</dt><dd>{value.replaceAll('_', ' ')}</dd></div>)}</dl>
@@ -245,15 +263,16 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
           <ol class="history-list">
             {data.history.map((entry) => (
               <li>
-                <time datetime={entry.published_at}>{dateLabel(entry.published_at)}</time>
-                <span>{entry.status.charAt(0).toUpperCase() + entry.status.slice(1)}</span>
-                {entry.headline_verdict && <VerdictToken verdict={entry.headline_verdict} />}
+                <div class="history-entry-meta">
+                  <time class="history-entry-time" datetime={entry.published_at}>{dateLabel(entry.published_at)}</time>
+                  <span class="history-entry-status">Status: {entry.status}</span>
+                  {entry.headline_verdict && <VerdictToken verdict={entry.headline_verdict} />}
+                </div>
                 {entry.change_note && <p>{entry.change_note}</p>}
               </li>
             ))}
           </ol>
         </section>
-
         {predecessors.length > 0 && (
           <section class="predecessors" aria-labelledby="predecessors-title">
             <h2 id="predecessors-title">Earlier releases replaced by this finding</h2>
@@ -286,6 +305,21 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
   .finding-base-verdict { display: inline-flex; align-items: center; gap: .55rem; color: var(--muted); font-size: .72rem; }
   .finding-headline { max-width: 39rem; margin: 1rem 0 0; color: var(--ink); font-family: var(--serif); font-size: clamp(1.2rem, 2.2vw, 1.55rem); line-height: 1.45; }
   .finding-status-label { margin: 1rem 0 0; color: var(--muted); font-size: .88rem; }
+  .finding-bottom-line { max-width: 55rem; margin: 1.1rem 0 0; padding: 1.25rem 1.4rem; border-left: 5px solid #39734c; background: #eaf3eb; }
+  .finding-bottom-line h2 { margin: 0 0 .55rem; color: #244b31; font-family: var(--sans); font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .finding-bottom-line .finding-headline { max-width: 48rem; margin: 0; color: #203d29; font-family: var(--serif); font-size: clamp(1.1rem, 2vw, 1.35rem); line-height: 1.5; }
+  .finding-context { display: grid; gap: .7rem 1.4rem; margin: 1rem 0 0; padding: .8rem 0 0; border-top: 1px solid var(--rule); }
+  .finding-context div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .25rem .7rem; }
+  .finding-context dt { color: var(--muted); font-size: .7rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+  .finding-context dd { margin: 0; color: var(--ink-soft); font-size: .84rem; line-height: 1.5; }
+  .finding-evidence-jump { margin: 1.1rem 0 2rem; font-size: .85rem; font-weight: 700; }
+  .history-list { display: grid; gap: 0; margin: 1rem 0 0; padding: 0 0 0 1.2rem; border-left: 2px solid var(--rule-dark); list-style: none; }
+  .history-list li { position: relative; display: block; padding: .2rem 0 1.1rem; border: 0; font-size: .82rem; }
+  .history-list li::before { position: absolute; top: .25rem; left: -1.52rem; width: .5rem; height: .5rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); content: ''; }
+  .history-entry-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem 1rem; }
+  .history-entry-time { color: var(--ink); font-weight: 750; }
+  .history-entry-status { color: var(--muted); font-size: .74rem; font-weight: 700; }
+  .history-list p { margin: .35rem 0 0; }
   .finding-narrative, .finding-caveat, .publisher-research { max-width: 100%; }
   .finding-narrative > :first-child, .finding-caveat > :first-child { margin-top: 0; }
   .finding-caveat { padding-top: .2rem; }
@@ -302,10 +336,6 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
   .compatible-values { padding: .8rem 1rem; border-left: 3px solid var(--rule-dark); background: var(--white); }
   .limitations, .history-section, .tombstone-history, .predecessors, .citation { margin-top: 2.8rem; padding-top: .3rem; border-top: 1px solid var(--rule); }
   .limitations ul { padding-left: 1.3rem; }
-  .history-list { display: grid; gap: .8rem; margin: 1rem 0 0; padding: 0; list-style: none; }
-  .history-list li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem .8rem; padding: .8rem 0; border-bottom: 1px solid var(--rule); font-size: .82rem; }
-  .history-list time { color: var(--ink); font-weight: 700; }
-  .history-list p { flex: 1 0 100%; margin: 0; }
   .artifact-list ul, .predecessors ul, .source-hashes ul { display: grid; gap: .7rem; padding-left: 1.2rem; }
   .artifact-list li span, .predecessors li span { display: block; color: var(--muted); font-size: .75rem; }
   .figure-download { margin: .7rem 0 0; font-size: .78rem; text-align: right; }
@@ -320,6 +350,8 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
   .citation-copy { min-height: 2.5rem; padding: .5rem .8rem; border: 1px solid var(--rule-dark); color: var(--ink); background: var(--white); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
   .citation-copy-feedback { margin-left: .6rem; color: var(--muted); font-size: .78rem; }
   @media (max-width: 520px) {
+    .finding-bottom-line { padding: 1rem 1.05rem; }
+    .finding-context div { grid-template-columns: 1fr; gap: .15rem; }
     .release-details dl { grid-template-columns: 1fr; gap: .1rem; }
     .release-details dd { margin-bottom: .6rem; }
   }

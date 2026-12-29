@@ -1,6 +1,7 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { editorialTopics } from '../lib/findings';
+import { studyWindows } from '../lib/editorial-topics';
 
 interface Props {
   finding: CollectionEntry<'findings'>;
@@ -9,6 +10,7 @@ interface Props {
 
 const { finding, allFindings } = Astro.props;
 const selected = editorialTopics(allFindings).get(finding.data.slug)?.related ?? [];
+const windows = studyWindows(finding.data.slug, selected);
 const selectedSlugs = new Set([finding.data.slug, ...selected.map(({ slug }) => slug)]);
 const hasSharedShelterSamplePair = (selectedSlugs.has('shelter-beds-same-year') && selectedSlugs.has('shelter-beds-one-year-lag'))
   || (selectedSlugs.has('sheltered-count-same-year') && selectedSlugs.has('sheltered-count-one-year-lag'));
@@ -17,6 +19,13 @@ const hasSharedShelterSamplePair = (selectedSlugs.has('shelter-beds-same-year') 
 {selected.length > 0 && (
   <section class="related-questions" aria-labelledby="related-questions-title">
     <h2 id="related-questions-title">Related questions</h2>
+    {windows.length > 0 && (
+      <nav class="study-windows" aria-label="Compare study timing">
+        {windows.map(([slug, label]) => slug === finding.data.slug
+          ? <span aria-current="page">{label}<small>This study</small></span>
+          : <a href={`/findings/${slug}/`}>{label}<small>Read study →</small></a>)}
+      </nav>
+    )}
     <ul>
       {selected.map(({ slug, question, answer, qualifications }) => (
         <li>
@@ -33,6 +42,10 @@ const hasSharedShelterSamplePair = (selectedSlugs.has('shelter-beds-same-year') 
 <style>
   .related-questions { margin-block: 2rem; }
   .related-questions h2 { margin-block: 0 1rem; }
+  .study-windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .25rem; margin-bottom: 1.5rem; }
+  .study-windows > * { padding: .7rem; border-top: 4px solid #195291; background: #e2ebf6; color: #163f70; font-weight: 700; }
+  .study-windows span { background: var(--navy); color: white; border-color: var(--gold); }
+  .study-windows small { display: block; font-weight: 400; }
   .related-questions ul { display: grid; gap: 1rem; list-style: none; margin: 0; padding: 0; }
   .related-questions li { border-inline-start: 3px solid var(--color-border, #b8c8d3); padding-inline-start: 1rem; }
   .related-questions h3 { font-size: 1.05rem; margin: 0 0 .4rem; }

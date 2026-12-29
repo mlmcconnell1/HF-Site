@@ -1,5 +1,20 @@
 import { TOPIC_SLUGS, type TopicSlug } from './topic-map.ts';
 
+// These labels describe the comparison window, not the publication date.
+const shelterWindows = [
+  ['shelter-beds-same-year', 'Same year'],
+  ['shelter-beds-one-year-lag', 'Following year'],
+  ['shelter-capacity-after-prior-unsheltered-rise', 'After a prior rise'],
+  ['sheltered-count-same-year', 'Same year'],
+  ['sheltered-count-one-year-lag', 'Following year'],
+] as const;
+
+export function studyWindows(current: string, related: readonly { slug: string }[]) {
+  const selected = new Set([current, ...related.map(item => item.slug)]);
+  const windows = shelterWindows.filter(([slug]) => selected.has(slug));
+  return windows.length > 1 && windows.some(([slug]) => slug === current) ? windows : [];
+}
+
 export const topicTitles: Record<TopicSlug, string> = {
   'housing-affordability': 'Housing affordability',
   'shelter-and-temporary-housing': 'Shelter and temporary housing',

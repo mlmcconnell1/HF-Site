@@ -15,6 +15,42 @@ test('finding page separates the verdict badge, default sentence, and authored h
   await expect(page.locator('.finding-headline')).toHaveText('The synthetic evidence supports this.');
 });
 
+test('reader summaries preserve the published range and respect an editorial omission', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 360, height: 800 } });
+  const range = 'The simulation leaves both directions open. The 95% interval runs from a decrease of 0.29 to an increase of 0.19 synthetic units.';
+  const href = '/findings/fixture-inconclusive/';
+  const omitted = '/findings/fixture-inconclusive-no-refs/';
+  await page.goto('/');
+  await expect(page.locator(`a[href="${href}"] .answer p`).first()).toHaveText(range);
+  const card = page.locator(`article a[href="${omitted}"]`);
+  await expect(card).toBeVisible();
+  await expect(card.locator('.answer')).toHaveCount(0);
+  await expect(card).toContainText('Synthetic example regions');
+  await page.goto('/topics/shelter-and-temporary-housing/');
+  await expect(page.locator(`article:has(a[href="${href}"]) .answer p`)).toHaveText(range);
+  await page.goto(href);
+  await expect(page.locator('h1 + .finding-bottom-line .finding-headline')).toHaveText(range);
+  await expect(page.locator('.finding-headline')).toHaveCount(1);
+  await page.locator('a[href="#research-details"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#research-details')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#artifacts-title')).toBeVisible();
+  expect(await page.locator('.finding-bottom-line').evaluate(panel =>
+    Boolean(panel.compareDocumentPosition(document.querySelector('main figure')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await page.goto(omitted);
+  await expect(page.locator('.finding-bottom-line')).toHaveCount(0);
+  await expect(page.locator('.finding-headline')).toHaveText('The synthetic data cannot settle this example.');
+  await expect(page.locator('.finding-verdict')).toBeVisible();
+  await expect(page.locator('main')).toContainText('Synthetic fixture for site preview only');
+  await expect(page.locator('main figure').first()).toBeVisible();
+  await page.goto('/findings/fixture-superseded/');
+  await expect(page.locator('.notice--caution ~ .finding-bottom-line')).toBeVisible();
+  await page.goto('/findings/fixture-retracted/');
+  await expect(page.locator('.finding-bottom-line, .finding-headline, main figure')).toHaveCount(0);
+  await page.close();
+});
+
 test('fixture preview keeps the shared masthead consistent and fits desktop and mobile widths', async ({ page }) => {
   const routes = [
     '/',
@@ -92,7 +128,7 @@ test('homepage cards show only current studies and keep updates separate', async
   for (const href of hrefs) {
     expect(fixtures.find(f => href === '/findings/' + f.slug + '/')?.status).toBe('active');
   }
-  await expect(cards.locator('h2 + svg + .answer h3')).toHaveCount(6);
+  await expect(cards.locator('h2 + svg + .answer h3')).toHaveCount(5);
   const news = page.getByRole('complementary', {name:'Publication updates'});
   await expect(news.getByText('What’s new')).toBeVisible();
   for (const width of [1366, 768, 360]) {

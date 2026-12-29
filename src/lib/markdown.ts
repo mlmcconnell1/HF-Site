@@ -370,6 +370,23 @@ export interface RenderedEditorialMarkdown {
   warnings: string[];
 }
 
+/** Copy a complete, explicitly authored prose section. Keep complex content on the finding. */
+export function cardInterpretation(source: string): string[] {
+  const { children } = unified().use(remarkParse).use(remarkGfm).parse(source);
+  const paragraphs: string[] = [];
+  let reading = false;
+  for (const node of children) {
+    if (node.type === 'heading' && node.depth <= 2) {
+      if (reading || plainText(node).toLowerCase() === 'for researchers') break;
+      reading = node.depth === 2 && plainText(node).trim().toLowerCase() === 'our interpretation';
+    } else if (reading) {
+      if (node.type !== 'paragraph' || node.children.some(child => child.type !== 'text')) return [];
+      paragraphs.push(plainText(node));
+    }
+  }
+  return paragraphs;
+}
+
 /** Render an editorial Markdown document with the same link policy and sanitizer. */
 export async function renderEditorialMarkdown(source: string, options: MarkdownOptions): Promise<RenderedEditorialMarkdown> {
   const tree = unified().use(remarkParse).use(remarkGfm).parse(source) as MdastRoot;

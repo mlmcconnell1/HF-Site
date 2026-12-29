@@ -6,7 +6,7 @@ question: "In a simulation, did more outreach change shelter referrals?"
 headline_verdict: inconclusive
 base_verdict: inconclusive
 robustness_status: uninformative
-headline_text: "The synthetic data cannot settle this example."
+headline_text: "The simulation leaves both directions open. The 95% interval runs from a decrease of 0.29 to an increase of 0.19 synthetic units."
 status: active
 superseded_by: null
 change_note: null

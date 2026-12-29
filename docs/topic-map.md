@@ -103,6 +103,24 @@ although a decline is plausible. The study measured bed inventory and
 counts. It cannot estimate the return on spending. Await reviewed copy
 for each timing. The after-rise study uses a different denominator.
 
+## Reviewing the short answer
+
+Home, topic and finding pages use the selected package’s authored
+`headline_text` verbatim. Keep that field in the publication record even
+when editorial review withholds the standalone panel. Record the source,
+slug, publication timestamp and reason in `src/lib/bottom-line.ts` so that
+a different release gets its own review. Never infer a takeaway from a
+verdict. Cards can expand a publisher’s **Our interpretation** section
+when it consists entirely of plain paragraphs. Keep more complex material
+on the finding page to preserve its formatting, links and context.
+
+The synthetic review of 29 December 2026 pairs two inconclusive findings.
+`fixture-inconclusive` reports its model table’s interval in synthetic
+units. For `fixture-inconclusive-no-refs` the headline only restates the
+uncertainty and supplies no standalone explanation of the comparison.
+Omit the panel for that fixture version. Keep the original headline,
+verdict, limitations and evidence on the finding page.
+
 ## When the catalog changes
 
 - **Empty** — give the mission and a route to suggest a question. Never

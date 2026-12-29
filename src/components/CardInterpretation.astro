@@ -1,0 +1,16 @@
+---
+import { cardInterpretation } from '../lib/markdown';
+interface Props { body?: string }
+const paragraphs = cardInterpretation(Astro.props.body ?? '');
+---
+{paragraphs.length > 0 && (
+  <details class="interpretation">
+    <summary>Our interpretation</summary>
+    {paragraphs.map(paragraph => <p>{paragraph}</p>)}
+  </details>
+)}
+<style>
+  .interpretation { margin: 1rem 0; padding: .75rem 1rem; background: #e2ebf6; border-left: 8px solid #195291; }
+  summary { cursor: pointer; color: var(--navy); font-weight: 700; }
+  p { margin: .75rem 0 0; }
+</style>

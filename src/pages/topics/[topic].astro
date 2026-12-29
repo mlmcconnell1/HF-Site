@@ -1,8 +1,11 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import CardInterpretation from '../../components/CardInterpretation.astro';
 import { editorialTopics } from '../../lib/findings';
 import { topicCards, topicIntroductions, topicPaths, topicTitles } from '../../lib/editorial-topics';
+import { bottomLine } from '../../lib/bottom-line';
+import { getVerdict } from '../../lib/verdicts';
 
 export async function getStaticPaths() {
   const topics = editorialTopics(await getCollection('findings'));
@@ -13,6 +16,7 @@ const { topic } = Astro.params;
 const { topics } = Astro.props;
 const title = topicTitles[topic];
 const cards = topicCards(topics, topic);
+const bodies = new Map((await getCollection('findings')).map(entry => [entry.data.slug, entry.body]));
 ---
 
 <Base title={`${title} | HHP-Lab`} description={topicIntroductions[topic]}>
@@ -24,17 +28,31 @@ const cards = topicCards(topics, topic);
     <section aria-labelledby="questions-title">
       <h2 id="questions-title">Questions and answers</h2>
       <div class="topic-findings">
-        {cards.map(({ finding }) => (
-          <article class="topic-finding">
+        {cards.map(({ finding, primary, other }) => {
+          const answer = bottomLine(finding);
+          const otherTopics = [primary, ...other].filter((slug) => slug !== topic);
+          return <article class="topic-finding">
             <h3><a class="question-link" href={`/findings/${finding.slug}/`}>{finding.question}</a></h3>
-            <p class="answer">{finding.headline_text}</p>
+            {answer && <div class="answer">
+              <h4>The bottom line</h4>
+              <p>{answer}</p>
+            </div>}
             {(finding.limitations ?? []).map((qualification) => <p class="qualification">{qualification}</p>)}
+            <p class="verdict"><strong>Verdict:</strong> {getVerdict(finding.headline_verdict).label}</p>
             <p class="scope"><strong>Scope:</strong> {finding.geographies}</p>
-          </article>
-        ))}
+            {answer && <CardInterpretation body={bodies.get(finding.slug)} />}
+            {otherTopics.length > 0 && <p class="also-topics"><strong>Also in:</strong> {otherTopics.map((slug, index) => <>{index > 0 && ', '}<a href={`/topics/${slug}/`}>{topicTitles[slug]}</a></>)}</p>}
+          </article>;
+        })}
       </div>
     </section>
 
+    {cards.some(({ finding }) => finding.headline_verdict === 'inconclusive') && (
+      <section aria-labelledby="uncertain-title">
+        <h2 id="uncertain-title">What remains uncertain?</h2>
+        <p>For an inconclusive finding, check the range of estimates and the limits of the comparison. An inconclusive verdict alone cannot tell you that nothing changed.</p>
+      </section>
+    )}
     <section class="evidence" aria-labelledby="evidence-title">
       <h2 id="evidence-title">Shared evidence</h2>
       <p>Each answer links to its evidence, methods, and publication history. Findings can use different places, periods, or measures, and their samples may overlap. Read the linked records before treating results as independent evidence.</p>
@@ -50,12 +68,16 @@ const cards = topicCards(topics, topic);
   .intro { max-width: 48rem; margin: .5rem 0 2.5rem; color: var(--ink-soft); font-size: 1.1rem; }
   h2 { font-size: 1.8rem; }
   .topic-findings { display: grid; gap: 1rem; }
-  .topic-finding { padding: 1.25rem; border: 1px solid var(--rule); background: var(--white); }
+  .topic-finding { padding: 1.25rem; border: 1px solid var(--rule); border-left: 8px solid #195291; border-bottom: 4px solid var(--green); background: var(--white); }
   h3 { margin: 0; font-size: 1.4rem; }
   .question-link { color: inherit; text-decoration-thickness: .08em; text-underline-offset: .14em; }
-  .question-link:hover { color: var(--link); }
-  .answer { margin: .75rem 0; font-size: 1.05rem; }
-  .qualification,.scope { color: var(--ink-soft); font-size: .9rem; }
+  .question-link:hover { color: #195291; }
+  .answer { margin: .75rem 0; padding: .9rem 1rem; border-left: 8px solid var(--green); background: #e4ebe4; color: var(--ink); font-size: 1.05rem; }
+  .answer h4 { margin: 0; font: 700 .8rem/1.4 var(--sans); letter-spacing: .07em; text-transform: uppercase; }
+  .answer p { margin: .4rem 0 0; }
+  .qualification,.verdict,.scope { color: var(--ink-soft); font-size: .9rem; }
+  .also-topics { margin-block: .8rem; font-size: .9rem; }
+  .also-topics a,.text-link { color: #195291; text-decoration-thickness: .08em; text-underline-offset: .14em; }
   .evidence { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); }
   a:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
 </style>
