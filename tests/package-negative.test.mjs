@@ -54,6 +54,21 @@ for (const [description, change, reason] of [
   });
 }
 
+test('a matching forest pair must refer to a finding cited by the page', async () => {
+  const { root, packageDir } = await scratchPackage();
+  const file = resolve(packageDir, 'provenance.json');
+  const provenance = JSON.parse(await readFile(file, 'utf8'));
+  for (const artifact of provenance.artifacts.filter(({ path }) => path.includes('-estimates.'))) {
+    const id = 'fixture-supports-estimates';
+    Object.assign(artifact.row_filter, {
+      forest_id: id, finding_id: 'uncited',
+      evidence: { id, finding: 'uncited', declaration: { id } },
+    });
+  }
+  await writeFile(file, JSON.stringify(provenance));
+  await assert.rejects(runVerification({ root, source: 'fixtures' }), /references uncited finding uncited/);
+});
+
 test('a one-byte change to a declared asset fails package verification', async () => {
   const { root, packageDir } = await scratchPackage();
   const csvPath = resolve(packageDir, 'data/fixture-supports-estimates.csv');

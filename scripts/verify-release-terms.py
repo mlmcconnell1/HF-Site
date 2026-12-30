@@ -1,6 +1,7 @@
 """Compare private HHP-Lab source and table reports to the local HF-Publish release."""
 import csv
 import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -25,9 +26,14 @@ RESEARCH_EXPORT_HEADERS = {
         "row_address",
     ],
 }
-RESEARCH_EXPORT_COLUMNS = {
-    path: sorted(header) for path, header in RESEARCH_EXPORT_HEADERS.items()
-}
+FOREST_SOURCE_TABLE = "results/regression_estimates.parquet"
+FOREST_COLUMNS = [
+    "label", "sample", "model", "scope", "selection", "drop", "observations", "clusters",
+    "source_sha256", "method", "estimate", "lower", "upper", "inference", "level", "seed",
+    "draws", "units", "run_id", "sample_source", "term", "investigation",
+    "comparisons_sha256", "manifest_sha256", "panel_sha256", "sample_sha256",
+    "membership_sha256", "roster_sha256", "predictor_scale", "replay_sha256",
+]
 
 
 def require(condition, message):
@@ -363,8 +369,16 @@ def table_digest(tables):
 
 def check_research_export(slug, artifact_path, artifact, decision_by_path,
                           asset_sha256, table_sha256, snapshot):
-    source_table = artifact["source_table"]
-    require(source_table == RESEARCH_EXPORTS[artifact_path]
+    return check_model_output_export(
+        slug, artifact_path, artifact, RESEARCH_EXPORTS[artifact_path],
+        RESEARCH_EXPORT_HEADERS[artifact_path], decision_by_path,
+        asset_sha256, table_sha256, snapshot)
+
+
+def check_model_output_export(slug, artifact_path, artifact, source_table, expected_header,
+                              decision_by_path, asset_sha256, table_sha256, snapshot,
+                              expected_rows=None):
+    require(artifact.get("source_table") == source_table
             and artifact.get("strict_disposition") == "included"
             and source_table in decision_by_path,
             f"{slug}/{artifact_path} invalid model-output provenance")
@@ -372,21 +386,96 @@ def check_research_export(slug, artifact_path, artifact, decision_by_path,
     require(parent.get("parents") == [source_table] and parent.get("strict_disposition") == "included",
             f"{slug}/{artifact_path} missing unique self-parent permission decision")
     assumed = parent.get("assumed_sources")
-    require(isinstance(assumed, list) and assumed == sorted(set(assumed)),
+    require(isinstance(assumed, list)
+            and all(isinstance(source, str) and source.strip() for source in assumed)
+            and len(assumed) == len(set(assumed))
+            and (artifact_path not in RESEARCH_EXPORTS or assumed == sorted(assumed)),
             f"{slug}/{artifact_path} invalid model-output assumptions")
+    assumed = sorted(assumed)
     asset_hash = asset_sha256.get(artifact_path)
     require(digest(asset_hash) and asset_hash == table_sha256,
             f"{slug}/{artifact_path} asset SHA-256 differs from planned CSV")
-    with (snapshot / slug / artifact_path).open("r", encoding="utf-8-sig", newline="") as stream:
-        header = next(csv.reader(stream), None)
-    require(header == RESEARCH_EXPORT_HEADERS[artifact_path],
+    path = snapshot / slug / artifact_path
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        actual_header = next(csv.reader(stream), None)
+    require(actual_header == expected_header,
             f"{slug}/{artifact_path} invalid CSV header")
+    if expected_rows is not None:
+        output = io.StringIO(newline="")
+        writer = csv.DictWriter(output, fieldnames=expected_header, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(expected_rows)
+        require(hashlib.sha256(output.getvalue().encode("utf-8")).hexdigest() == table_sha256,
+                f"{slug}/{artifact_path} CSV rows differ from declared forest row keys")
     return {
         "use": "model_outputs",
         "source_table": source_table,
         "sha256": table_sha256,
         "assumed_sources": assumed,
-    }, RESEARCH_EXPORT_COLUMNS[artifact_path]
+    }, sorted(expected_header)
+
+
+def check_forest_exports(slug, artifacts, decision_by_path, asset_sha256, tables,
+                         finding_files, snapshot):
+    """Validate paired forest assets and return CSV audit bindings."""
+    forests = {}
+    for artifact_path, artifact in artifacts.items():
+        require(isinstance(artifact, dict), f"Invalid provenance artifact for {slug}/{artifact_path}")
+        selector = artifact.get("row_filter")
+        if not isinstance(selector, dict) or "forest_id" not in selector:
+            continue
+        forest = selector["forest_id"]
+        finding = selector.get("finding_id")
+        require(isinstance(forest, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", forest)
+                and isinstance(finding, str) and finding.strip(),
+                f"Invalid forest or finding ID for {slug}")
+        csv_path = f"data/{forest}.csv"
+        svg_path = f"figures/{forest}.svg"
+        require(artifact_path in (csv_path, svg_path) and csv_path not in RESEARCH_EXPORTS,
+                f"Unexpected forest artifact path for {slug}/{forest}")
+        table_path = f"findings/{slug}/{csv_path}"
+        if table_path in forests:
+            continue
+
+        evidence = selector.get("evidence")
+        rows = selector.get("row_keys")
+        require(isinstance(evidence, dict) and evidence.get("id") == forest
+                and evidence.get("finding") == finding
+                and isinstance(evidence.get("declaration"), dict)
+                and evidence["declaration"].get("id") == forest
+                and isinstance(rows, list) and rows
+                and all(isinstance(row, dict) and row.keys() == set(FOREST_COLUMNS)
+                        for row in rows)
+                and selector.get("source_table") == FOREST_SOURCE_TABLE
+                and selector.get("strict_disposition") == "included",
+                f"Invalid forest declaration for {table_path}")
+
+        csv_artifact = artifacts.get(csv_path)
+        svg_artifact = artifacts.get(svg_path)
+        require(isinstance(csv_artifact, dict) and isinstance(svg_artifact, dict),
+                f"Missing forest CSV or SVG declaration for {table_path}")
+        for relative, item in ((csv_path, csv_artifact), (svg_path, svg_artifact)):
+            full_path = f"findings/{slug}/{relative}"
+            asset_hash = asset_sha256.get(relative)
+            actual_hash = finding_files.get(f"{slug}/{relative}", {}).get("sha256")
+            require(item.get("source_table") == FOREST_SOURCE_TABLE
+                    and item.get("strict_disposition") == "included"
+                    and digest(asset_hash) and asset_hash == actual_hash,
+                    f"Forest source, strict disposition or hash differs for {full_path}")
+        require(csv_artifact.get("row_filter") == svg_artifact.get("row_filter")
+                and "csv_path" not in csv_artifact
+                and svg_artifact.get("csv_path") == csv_path,
+                f"Forest pair differs for {table_path}")
+        links = [item_path for item_path, item in artifacts.items()
+                 if item.get("csv_path") == csv_path]
+        require(links == [svg_path], f"Invalid forest CSV link for {table_path}")
+
+        use, _ = check_model_output_export(
+            slug, csv_path, csv_artifact, FOREST_SOURCE_TABLE, FOREST_COLUMNS,
+            decision_by_path, asset_sha256, tables.get(table_path), snapshot,
+            expected_rows=rows)
+        forests[table_path] = use
+    return forests
 
 
 def unique_path_map(slug, entries, label):
@@ -411,7 +500,8 @@ def verify(snapshot, release, reports):
     evidence = release / "evidence"
     files = inventory(evidence)
     tables = {}
-    for key, actual in (("findings", inventory(snapshot)), ("evidence", files)):
+    finding_files = inventory(snapshot)
+    for key, actual in (("findings", finding_files), ("evidence", files)):
         for entry in plan[key]:
             path = entry["path"]
             require(actual.get(path) == entry, f"{key}/{path} missing or size/SHA-256 mismatch with plan.json")
@@ -446,6 +536,12 @@ def verify(snapshot, release, reports):
         for source, scopes in assumed_sources.items():
             all_assumed.setdefault(source, set()).update(scopes)
         artifact_by_path = unique_path_map(slug, provenance["artifacts"], "provenance artifact")
+        forest_uses = check_forest_exports(
+            slug, artifact_by_path, decision_by_path, provenance.get("asset_sha256", {}),
+            tables, finding_files, snapshot)
+        artifact_uses.update(forest_uses)
+        for audit_path in forest_uses:
+            non_measure_columns_by_path[audit_path] = sorted(FOREST_COLUMNS)
         for artifact_path, artifact in artifact_by_path.items():
             source_table = artifact["source_table"]
             audit_path = f"findings/{slug}/{artifact_path}"
@@ -454,7 +550,7 @@ def verify(snapshot, release, reports):
                     check_research_export(slug, artifact_path, artifact, decision_by_path,
                                           provenance.get("asset_sha256", {}),
                                           tables.get(audit_path), snapshot))
-            else:
+            elif audit_path not in forest_uses:
                 assumptions_by_path[audit_path] = by_table[source_table]
         for artifact_path in RESEARCH_EXPORTS:
             audit_path = f"findings/{slug}/{artifact_path}"

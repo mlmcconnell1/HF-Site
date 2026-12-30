@@ -1,4 +1,5 @@
 """Offline release builds using HHP-Lab's two distinct manifest identities."""
+import csv
 import hashlib
 import io
 import json
@@ -38,10 +39,72 @@ def synthetic(case="pass"):
     bundle = provenance["bundle"]
     bundle["public_url"] = "https://example.org/files/results.tar.gz?download=1"
     table = b"illustration\n1\n"
-    assumed = case.startswith("assumed")
+    assumed = case.startswith("assumed") or case == "forest assumed"
     split = case.startswith("assumed split")
     source_id = "synthetic/example"
     members = [("sample.csv", table)]
+    forest = case == "forest" or case.startswith("forest ")
+    forest_columns = [
+        "label", "sample", "model", "scope", "selection", "drop", "observations", "clusters",
+        "source_sha256", "method", "estimate", "lower", "upper", "inference", "level", "seed",
+        "draws", "units", "run_id", "sample_source", "term", "investigation",
+        "comparisons_sha256", "manifest_sha256", "panel_sha256", "sample_sha256",
+        "membership_sha256", "roster_sha256", "predictor_scale", "replay_sha256",
+    ]
+    forest_csv_path = "data/annual-shelter-comparisons.csv"
+    forest_svg_path = "figures/annual-shelter-comparisons.svg"
+    forest_row = dict.fromkeys(forest_columns)
+    forest_row.update(label="Synthetic, annual comparison", estimate=1.25)
+    forest_headers = list(forest_columns)
+    if case == "forest wrong header":
+        forest_headers.reverse()
+    forest_buffer = io.StringIO(newline="")
+    forest_writer = csv.DictWriter(forest_buffer, fieldnames=forest_headers, lineterminator="\n")
+    forest_writer.writeheader()
+    forest_writer.writerow(dict(forest_row, estimate=2.5) if case == "forest modified bytes" else forest_row)
+    forest_csv = forest_buffer.getvalue().encode("utf-8")
+    forest_selector = {
+        "forest_id": "annual-shelter-comparisons",
+        "finding_id": "synthetic-effect",
+        "source_table": "results/regression_estimates.parquet",
+        "strict_disposition": "included",
+        "evidence": {"id": "annual-shelter-comparisons", "finding": "synthetic-effect",
+                     "declaration": {"id": "annual-shelter-comparisons"}},
+        "row_keys": [forest_row],
+    }
+    forest_svg = (f'<svg xmlns="http://www.w3.org/2000/svg"><a href="{forest_csv_path}">data</a></svg>\n').encode()
+    if forest:
+        for decision in provenance["permission_decisions"]:
+            if decision["path"] == "results/regression_estimates.parquet":
+                decision.setdefault("assumed_sources", [])
+        if case == "forest wrong finding":
+            forest_selector["finding_id"] = "another-finding"
+        forest_svg_selector = deepcopy(forest_selector)
+        if case == "forest adverse pair":
+            forest_svg_selector["finding_id"] = "another-finding"
+        if case == "forest undeclared pair":
+            forest_selector.pop("forest_id")
+            forest_svg_selector.pop("forest_id")
+        forest_artifacts = [
+            {"path": forest_csv_path, "source_table": "results/regression_estimates.parquet",
+             "row_filter": forest_selector, "strict_disposition": "included"},
+        ]
+        if case != "forest missing svg":
+            forest_artifacts.append(
+                {"path": forest_svg_path, "csv_path": forest_csv_path,
+                 "source_table": "results/regression_estimates.parquet",
+                 "row_filter": forest_svg_selector, "strict_disposition": "included"})
+        if case == "forest wrong link":
+            forest_artifacts[1]["csv_path"] = "data/fixture-supports-estimates.csv"
+        if case == "forest duplicate artifact":
+            forest_artifacts.append(deepcopy(forest_artifacts[0]))
+        provenance["artifacts"].extend(forest_artifacts)
+        provenance["asset_sha256"][forest_csv_path] = sha(forest_csv)
+        if case == "forest stale asset pin":
+            provenance["asset_sha256"][forest_csv_path] = sha(forest_csv + b"stale")
+        provenance["asset_sha256"][forest_svg_path] = sha(forest_svg)
+        if case == "forest wrong SVG hash":
+            provenance["asset_sha256"][forest_svg_path] = sha(forest_svg + b"stale")
     if assumed:
         decision = provenance["permission_decisions"][0]
         credit = decision["source_credits"]["sources"][0]
@@ -89,7 +152,10 @@ def synthetic(case="pass"):
     if case == "assumed denied":
         parents[0]["strict_use_decision"]["effective_action"] = "withhold"
     if case != "missing permissions":
-        permissions = json.dumps({**STRICT, "sources": entry["sources"], "artifacts": parents}).encode()
+        permission_sources = deepcopy(entry["sources"])
+        if case == "forest source terms mismatch":
+            permission_sources[source_id]["aggregate"] = "restricted"
+        permissions = json.dumps({**STRICT, "sources": permission_sources, "artifacts": parents}).encode()
         members.append(("permissions.json", permissions))
     manifest = json.dumps({
         "run_id": bundle["run_id"], "recipe_id": bundle["recipe_id"],
@@ -115,7 +181,14 @@ def synthetic(case="pass"):
     write(site / "findings-index.json", index)
     tables = {"expanded/results/sample.csv": table}
     for name in provenance["asset_sha256"]:
-        data = page if name == "index.md" else (package / name).read_bytes()
+        if name == "index.md":
+            data = page
+        elif forest and name == forest_csv_path:
+            data = forest_csv
+        elif forest and name == forest_svg_path:
+            data = forest_svg
+        else:
+            data = (package / name).read_bytes()
         target = site / SLUG / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
@@ -191,6 +264,31 @@ def synthetic(case="pass"):
         entries[0]["unmapped_columns"] = ["method_reference"]
     if case == "omitted supplement":
         entries = [row for row in entries if row["path"] != "evidence/supplement.csv"]
+    if forest:
+        forest_audit_path = f"findings/{SLUG}/{forest_csv_path}"
+        entries = [row for row in entries if row["path"] != forest_audit_path]
+        if case != "forest missing audit row":
+            forest_artifact_use = {
+                "use": "model_outputs",
+                "source_table": "results/regression_estimates.parquet",
+                "sha256": sha(forest_csv),
+                "assumed_sources": [source_id] if case == "forest assumed" else [],
+            }
+            if case == "forest assumed mismatch":
+                forest_artifact_use["assumed_sources"] = [source_id]
+            if case == "forest wrong use":
+                forest_artifact_use["use"] = "transformed_observations"
+            entries.append({
+                "path": forest_audit_path,
+                "status": "pass",
+                "terms": {"aggregate": "allowed"} if case == "forest audit terms mismatch" else None,
+                "scope": "row_level" if case == "forest wrong scope" else "aggregate",
+                "unmapped_columns": [],
+                "non_measure_columns": sorted(forest_columns),
+                "permission_assumptions": [],
+                "columns_by_source": {},
+                "artifact_use": forest_artifact_use,
+            })
     report = {"files": entries, "file_count": len(entries), "errors": [], "status": "pass",
               "exit_code": 0, "package": "synthetic", "audited_tables_sha256": digest.hexdigest()}
     if case == "failed":
@@ -207,6 +305,43 @@ def synthetic(case="pass"):
 
 
 class ReleaseTerms(unittest.TestCase):
+    def test_forest_exports_are_verified_at_the_production_release_boundary(self):
+        cases = {
+            "forest": None,
+            "forest assumed": None,
+            "forest adverse pair": "Forest pair differs",
+            "forest wrong link": "Forest pair differs",
+            "forest wrong use": "invalid model-output artifact use",
+            "forest undeclared pair": "unexpected artifact use",
+            "forest wrong finding": "Invalid forest declaration",
+            "forest missing svg": "Missing forest CSV or SVG declaration",
+            "forest duplicate artifact": "duplicate provenance artifact",
+            "forest missing audit row": "terms.json missing audited tables",
+            "forest source terms mismatch": "conflicting use permission",
+            "forest audit terms mismatch": "invalid model-output artifact use",
+            "forest wrong header": "invalid CSV header",
+            "forest wrong scope": "invalid model-output artifact use",
+            "forest stale asset pin": "Forest source, strict disposition or hash differs",
+            "forest wrong SVG hash": "Forest source, strict disposition or hash differs",
+            "forest modified bytes": "CSV rows differ from declared forest row keys",
+            "forest assumed mismatch": "invalid model-output artifact use",
+        }
+        for case, expected_error in cases.items():
+            with self.subTest(case=case):
+                env = synthetic(case)
+                findings = Path(env["FINDINGS_DIR"])
+                release = findings.parent
+                result = subprocess.run(
+                    ["python3", "-B", str(ROOT / "scripts/verify-release-terms.py"),
+                     str(findings), str(release), env["HF_SITE_AUDIT_DIR"]],
+                    cwd=ROOT, env=env, text=True, capture_output=True,
+                )
+                if expected_error is None:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                else:
+                    self.assertNotEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(expected_error, result.stderr)
+
     def test_model_parent_cannot_substitute_a_transformed_observation_grant(self):
         check = runpy.run_path(str(ROOT / "scripts/verify-release-terms.py"))["check_use_decisions"]
         path = "results/regression_fit.parquet"
@@ -250,7 +385,7 @@ class ReleaseTerms(unittest.TestCase):
             binding, non_measure_columns = validate()
             self.assertEqual(binding["assumed_sources"], ["census/acs1_acs5_sae"])
             self.assertEqual(non_measure_columns,
-                             validators["RESEARCH_EXPORT_COLUMNS"][artifact_path])
+                             sorted(validators["RESEARCH_EXPORT_HEADERS"][artifact_path]))
             with self.assertRaisesRegex(ValueError, "unique self-parent"):
                 validate(dict(parent, strict_disposition="withheld"))
             with self.assertRaisesRegex(ValueError, "unique self-parent"):

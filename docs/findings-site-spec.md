@@ -623,6 +623,15 @@ Missing or extra tables, unresolved columns, disallowed use at the audited
 scope and failed audits block a build. Additional archives without expanded
 coverage and ambiguous member paths also block a build.
 
+For each forest plot, the package must declare a CSV and an SVG with the
+same selector and cited finding. The SVG must point to that CSV. HF-Site
+checks both asset hashes and compares the CSV with the declared rows in
+HHP-Lab publication order. The corresponding `--forest-source` audit row
+lists the columns in sorted order and must match the CSV digest, aggregate
+scope, `model_outputs` use and assumptions for the strictly included
+`results/regression_estimates.parquet` source. Passing these checks does
+not grant redistribution rights.
+
 The preview and production upload gates bind real content to the frozen
 HF-Publish release, its pinned manifest (`HF_SITE_MANIFEST_SHA256`) and
 the reviewed site revision. `HF_SITE_DEPLOY_AUTHORIZATION` identifies an
