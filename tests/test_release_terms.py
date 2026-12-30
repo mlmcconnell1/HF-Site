@@ -11,6 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SLUG = "fixture-supports"
@@ -27,7 +28,7 @@ def write(path, value):
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
-def synthetic(case="pass"):
+def synthetic(case="pass", setup=None, bundle_name="results.tar.gz"):
     base = Path(tempfile.mkdtemp(prefix="hf-site-terms-"))
     site = base / "site-findings"
     evidence = base / "evidence"
@@ -37,7 +38,7 @@ def synthetic(case="pass"):
     page = (package / "index.md").read_bytes()
     provenance = json.loads((package / "provenance.json").read_bytes())
     bundle = provenance["bundle"]
-    bundle["public_url"] = "https://example.org/files/results.tar.gz?download=1"
+    bundle["public_url"] = f"https://example.org/files/{bundle_name}?download=1"
     table = b"illustration\n1\n"
     assumed = case.startswith("assumed") or case == "forest assumed"
     split = case.startswith("assumed split")
@@ -161,7 +162,7 @@ def synthetic(case="pass"):
         "run_id": bundle["run_id"], "recipe_id": bundle["recipe_id"],
         "files": [{"path": name, "bytes": len(data), "sha256": sha(data)} for name, data in members],
     }).encode()
-    archive = evidence / "results.tar.gz"
+    archive = evidence / bundle_name
     with tarfile.open(archive, "x:gz") as stream:
         for name, data in [("manifest.json", manifest), *members,
                            ("manifest.sha256", f"{sha(manifest)}  manifest.json\n".encode())]:
@@ -196,6 +197,9 @@ def synthetic(case="pass"):
             tables[f"findings/{SLUG}/{name}"] = data
     (evidence / "supplement.csv").write_bytes(table)
     tables["evidence/supplement.csv"] = table
+
+    if setup is not None:
+        setup(evidence)
 
     def inventory(root):
         return [{"path": path.relative_to(root).as_posix(), "size_bytes": path.stat().st_size,
@@ -305,6 +309,124 @@ def synthetic(case="pass"):
 
 
 class ReleaseTerms(unittest.TestCase):
+    def annual_release(self, case="pass"):
+        """Build a pinned synthetic annual pair for the production verifier."""
+        annual = b"# reviewed synthetic annual reader\n"
+        members = {
+            "studies/intervals/engine.py": b"intervals engine\n",
+            "studies/simulations/engine.py": b"simulations engine\n",
+            "verification/shelter_notes.py": b"shelter notes\n",
+        }
+        rows = [(name, b"", "dir") for name in
+                ("studies/", "studies/intervals/", "studies/simulations/", "verification/")]
+        first = len(rows)
+        rows.extend((name, data, "file") for name, data in members.items())
+        path, original, _ = rows[first]
+        if case == "missing member":
+            rows.pop(first)
+        elif case == "missing directory":
+            rows.pop(0)
+        elif case == "nonempty directory":
+            rows[0] = ("studies/", b"x", "dir")
+        elif case == "extra member":
+            rows.append(("extra.py", b"extra\n", "file"))
+        elif case == "changed same-size member":
+            rows[first] = (path, original[:-2] + b"!\n", "file")
+        elif case == "unsafe member":
+            rows[first] = ("../escape.py", original, "file")
+        elif case == "duplicate file":
+            rows.append(rows[first])
+        elif case == "duplicate directory":
+            rows.append(rows[0])
+        elif case == "path collision":
+            rows.append(("studies", b"file blocks directory", "file"))
+        elif case in ("link member", "hardlink member", "special member"):
+            rows[first] = (path, b"", case.split()[0])
+        elif case == "empty directory":
+            rows.append(("unused/", b"", "dir"))
+        elif case == "nested archive":
+            rows.append(("nested.tar.gz", b"nested archive bytes", "file"))
+
+        def setup(evidence):
+            if case != "missing annual.py":
+                annual_data = annual + b"changed\n" if case == "changed annual.py" else annual
+                (evidence / "annual.py").write_bytes(annual_data)
+            if case != "missing archive":
+                with tarfile.open(evidence / "annual-modules.tar.gz", "w:gz") as stream:
+                    for name, data, kind in rows:
+                        item = tarfile.TarInfo(name)
+                        if kind == "dir":
+                            item.type = tarfile.DIRTYPE
+                            item.size = len(data)
+                            stream.addfile(item, io.BytesIO(data))
+                        elif kind == "link":
+                            item.type = tarfile.SYMTYPE
+                            item.linkname = "studies/intervals/engine.py"
+                            stream.addfile(item)
+                        elif kind == "hardlink":
+                            item.type = tarfile.LNKTYPE
+                            item.linkname = "studies/intervals/engine.py"
+                            stream.addfile(item)
+                        elif kind == "special":
+                            item.type = tarfile.FIFOTYPE
+                            stream.addfile(item)
+                        else:
+                            item.size = len(data)
+                            stream.addfile(item, io.BytesIO(data))
+            if case == "extra unreviewed archive":
+                (evidence / "unreviewed.tar.gz").write_bytes(b"unreviewed")
+
+        bundle = "results.tar.gz" if case == "missing same-year bundle" else "same-year.tar.gz"
+        env = synthetic(setup=setup, bundle_name=bundle)
+        snapshot = Path(env["FINDINGS_DIR"])
+        release = snapshot.parent
+        archive_path = release / "evidence" / "annual-modules.tar.gz"
+        expected_archive = archive_path.read_bytes() if archive_path.exists() else b""
+        pins = {"evidence/annual.py": (len(annual), sha(annual)),
+                "evidence/annual-modules.tar.gz": (len(expected_archive), sha(expected_archive))}
+        if case == "stale outer archive hash":
+            pins["evidence/annual-modules.tar.gz"] = (len(expected_archive), sha(b"stale"))
+        module_pins = {name: (len(data), sha(data)) for name, data in members.items()}
+        if case == "nested archive":
+            module_pins["nested.tar.gz"] = (len(b"nested archive bytes"), sha(b"nested archive bytes"))
+        verifier = runpy.run_path(str(ROOT / "scripts/verify-release-terms.py"))
+        return snapshot, release, Path(env["HF_SITE_AUDIT_DIR"]), pins, module_pins, verifier
+
+    def test_reviewed_annual_download_pair_at_production_release_boundary(self):
+        cases = {
+            "pass": None,
+            "missing directory": "annual-modules.tar.gz missing reviewed directory",
+            "nonempty directory": "annual-modules.tar.gz nonempty directory studies",
+            "missing member": "annual-modules.tar.gz member paths differ from reviewed files, missing",
+            "extra member": "annual-modules.tar.gz unexpected member extra.py",
+            "changed same-size member": "annual-modules.tar.gz member differs from reviewed file studies/intervals/engine.py",
+            "unsafe member": "annual-modules.tar.gz invalid member ../escape.py",
+            "duplicate file": "annual-modules.tar.gz duplicate or colliding member studies/intervals/engine.py",
+            "duplicate directory": "annual-modules.tar.gz duplicate or colliding member studies",
+            "path collision": "annual-modules.tar.gz duplicate or colliding member studies",
+            "link member": "annual-modules.tar.gz unsupported member studies/intervals/engine.py",
+            "hardlink member": "annual-modules.tar.gz unsupported member studies/intervals/engine.py",
+            "special member": "annual-modules.tar.gz unsupported member studies/intervals/engine.py",
+            "empty directory": "annual-modules.tar.gz unexpected directory unused",
+            "nested archive": "nested.tar.gz additional archive needs expanded audit coverage",
+            "missing annual.py": "annual source downloads must be present as a pair",
+            "changed annual.py": "evidence/annual.py differs from reviewed annual download",
+            "stale outer archive hash": "evidence/annual-modules.tar.gz differs from reviewed annual download",
+            "missing archive": "annual source downloads must be present as a pair",
+            "extra unreviewed archive": "unreviewed.tar.gz additional archive needs expanded audit coverage",
+            "missing same-year bundle": "annual source downloads require the verified same-year.tar.gz Results bundle",
+        }
+        for case, expected_error in cases.items():
+            with self.subTest(case=case):
+                snapshot, release, reports, pins, module_pins, verifier = self.annual_release(case)
+                with patch.dict(verifier["verify"].__globals__,
+                                {"ANNUAL_DOWNLOADS": pins, "ANNUAL_MEMBERS": module_pins}):
+                    if expected_error is None:
+                        verifier["verify"](snapshot, release, reports)
+                    else:
+                        with self.assertRaisesRegex(ValueError, expected_error):
+                            verifier["verify"](snapshot, release, reports)
+
     def test_forest_exports_are_verified_at_the_production_release_boundary(self):
         cases = {
             "forest": None,

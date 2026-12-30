@@ -623,6 +623,24 @@ Missing or extra tables, unresolved columns, disallowed use at the audited
 scope and failed audits block a build. Additional archives without expanded
 coverage and ambiguous member paths also block a build.
 
+The annual replay has two separate code downloads alongside the verified
+`same-year.tar.gz` Results bundle. If either `annual.py` or
+`annual-modules.tar.gz` is present, both must match the frozen plan and
+the reviewed HF-Publish inventory. The verifier reads the archive without
+unpacking or running the code. It checks the size and SHA-256 of each of
+the three files against the reviewed inventory.
+
+- `studies/intervals/engine.py`
+- `studies/simulations/engine.py`
+- `verification/shelter_notes.py`
+
+The 36-table audit covers data tables only. To change either code download,
+review the new bytes and expanded paths with HF-Publish and update the
+verifier pins. The current pins come from the `hfpub-8b0` annual review
+inventory (`files.csv`, SHA-256
+`d67c94925c09a3feb3ccbb4539f3cc5f40d955acb791b7fe3f5caa7f6a87ba44`).
+This identity check leaves redistribution and release approval separate.
+
 For each forest plot, the package must declare a CSV and an SVG with the
 same selector and cited finding. The SVG must point to that CSV. HF-Site
 checks both asset hashes and compares the CSV with the declared rows in

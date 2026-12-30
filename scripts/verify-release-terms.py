@@ -12,6 +12,16 @@ from urllib.parse import unquote, urlsplit
 
 
 ZORI_SOURCE_IDS = frozenset({"zori", "zillow/zori"})
+# hfpub-8b0 files.csv, evidence/ downloads and reader/ members (see findings-site-spec).
+ANNUAL_DOWNLOADS = {
+    "evidence/annual.py": (3868, "05557aa836da0bc606aa8e4df5bdefa58bcda65d6ebe4b18dea40eab83cc9281"),
+    "evidence/annual-modules.tar.gz": (6849, "5d69b2eaa815ccc9888cae15c7cb852935debf60b4556a71012cffef88d84a95"),
+}
+ANNUAL_MEMBERS = {
+    "studies/intervals/engine.py": (6133, "bf236c24ed807fb3d1f4001926f2ca4ea432378451c0df154d5d473858a7e2a1"),
+    "studies/simulations/engine.py": (4652, "60bab96f89ad4790da288586048555db5d996dbb4a8812ef65afc9cb375d3f9b"),
+    "verification/shelter_notes.py": (5979, "f56476f4ea2cc2cc883867bf2ab52487a23aa8230595efac6b6a8e57fb1febbb"),
+}
 RESEARCH_EXPORTS = {
     "data/research-coefficients.csv": "results/regression_estimates.parquet",
     "data/research-fit.csv": "results/regression_fit.parquet",
@@ -304,6 +314,65 @@ def reject_other_archive(name):
             f"{name} additional archive needs expanded audit coverage")
 
 
+def check_annual_downloads(files, evidence):
+    """Pin the reviewed source pair and inspect its Python archive without extraction."""
+    downloads = {name.removeprefix("evidence/"): pin for name, pin in ANNUAL_DOWNLOADS.items()}
+    present = files.keys() & downloads.keys()
+    if not present:
+        return present
+    require(present == downloads.keys(), "annual source downloads must be present as a pair")
+    for name, (size, expected) in downloads.items():
+        entry = files[name]
+        require(entry["size_bytes"] == size and entry["sha256"] == expected,
+                f"evidence/{name} differs from reviewed annual download")
+
+    path = evidence / "annual-modules.tar.gz"
+    expected_directories = {
+        parent.as_posix()
+        for member in ANNUAL_MEMBERS
+        for parent in PurePosixPath(member).parents
+        if parent.as_posix() != "."
+    }
+    files_seen = set()
+    directories_seen = set()
+    with tarfile.open(path, "r|gz") as archive:
+        for item in archive:
+            raw_name = item.name
+            name = PurePosixPath(raw_name.rstrip("/") if item.isdir() else raw_name)
+            require(raw_name and not name.is_absolute() and ".." not in name.parts
+                    and "." not in name.parts
+                    and (name.as_posix() == raw_name or item.isdir() and name.as_posix() + "/" == raw_name),
+                    f"annual-modules.tar.gz invalid member {raw_name}")
+            relative = name.as_posix()
+            require(relative not in files_seen and relative not in directories_seen,
+                    f"annual-modules.tar.gz duplicate or colliding member {raw_name}")
+            if item.isdir():
+                require(item.size == 0,
+                        f"annual-modules.tar.gz nonempty directory {raw_name}")
+                reject_other_archive(relative)
+                require(relative in expected_directories,
+                        f"annual-modules.tar.gz unexpected directory {raw_name}")
+                directories_seen.add(relative)
+                continue
+            require(item.type == tarfile.REGTYPE and not item.issparse(),
+                    f"annual-modules.tar.gz unsupported member {raw_name}")
+            require(relative in ANNUAL_MEMBERS,
+                    f"annual-modules.tar.gz unexpected member {raw_name}")
+            reject_other_archive(relative)
+            expected_size, expected_sha = ANNUAL_MEMBERS[relative]
+            require(item.size == expected_size,
+                    f"annual-modules.tar.gz member size differs from reviewed file {relative}")
+            with archive.extractfile(item) as stream:
+                actual_sha = hashlib.file_digest(stream, "sha256").hexdigest()
+            require(actual_sha == expected_sha,
+                    f"annual-modules.tar.gz member differs from reviewed file {relative}")
+            files_seen.add(relative)
+    missing = ANNUAL_MEMBERS.keys() - files_seen
+    require(not missing, f"annual-modules.tar.gz member paths differ from reviewed files, missing {sorted(missing)}")
+    require(directories_seen == expected_directories, "annual-modules.tar.gz missing reviewed directory")
+    return present
+
+
 def check_audit(report, tables, assumptions_by_path, all_assumed, artifact_uses,
                 non_measure_columns_by_path):
     files = report.get("files")
@@ -509,6 +578,7 @@ def verify(snapshot, release, reports):
                 tables[f"{key}/{path}"] = entry["sha256"]
         require(len(actual) == len(plan[key]) == len({entry["path"] for entry in plan[key]}),
                 f"{key} file inventory differs from plan.json")
+    annual_downloads = check_annual_downloads(files, evidence)
     archives = {}
     archive_decisions = {}
     assumptions_by_path = {}
@@ -569,8 +639,11 @@ def verify(snapshot, release, reports):
             permissions = check_archive(evidence / name, archives[name], tables)
             for decisions in archive_decisions[name]:
                 check_use_decisions(permissions, decisions)
-        else:
+        elif name not in annual_downloads:
             reject_other_archive(name)
+    if annual_downloads:
+        require("same-year.tar.gz" in archives,
+                "annual source downloads require the verified same-year.tar.gz Results bundle")
     check_audit(load(review / "terms.json"), tables, assumptions_by_path, all_assumed,
                 artifact_uses, non_measure_columns_by_path)
 
