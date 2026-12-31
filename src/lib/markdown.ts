@@ -307,11 +307,18 @@ function publicationPresentation(
         const image = element('img', { src: base + figure.path, alt: description, loading: 'lazy' }, []);
         const caption = element('figcaption', {}, [{ type: 'text', value: title }]);
         const download = element('a', { href: base + figure.csvPath }, [{ type: 'text', value: 'Download the plotted data (CSV)' }]);
-        parent.children[index] = element('figure', { className: ['figure-frame'] }, [
-          element('div', { className: ['figure-frame__content'] }, [image]),
-          caption,
-          element('p', { className: ['figure-download'] }, [download]),
+        const downloadLine = element('p', { className: ['figure-download'] }, [download]);
+        const annual = figure.path === 'figures/annual-shelter-comparisons.svg';
+        const content = element('div', {
+          className: ['figure-frame__content'],
+          ...(annual ? { role: 'region', ariaLabel: title, tabIndex: 0 } : {}),
+        }, [image]);
+        const hint = annual && element('p', { className: ['figure-scroll-hint'] }, [
+          { type: 'text', value: 'Swipe or use the left and right arrow keys to read the full graph.' },
         ]);
+        parent.children[index] = element('figure', {
+          className: annual ? ['figure-frame', 'figure-frame--annual'] : ['figure-frame'],
+        }, hint ? [hint, content, downloadLine, caption] : [content, caption, downloadLine]);
         return SKIP;
       });
       if (figurePresentation && expected.size) {

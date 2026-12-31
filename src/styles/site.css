@@ -105,6 +105,15 @@ main { min-height: 55vh; }
 .figure-frame { padding: clamp(1rem, 3vw, 2rem); border: 1px solid var(--rule); background: var(--white); }
 .figure-frame figcaption { max-width: var(--reading-measure); margin: .9rem auto 0; color: var(--muted); font-size: .82rem; }
 .figure-frame__content { display: block; width: 100%; }
+/* Keep the annual graph's 680-unit viewBox at full scale on screen. */
+.figure-frame--annual { margin-inline: 0; padding-inline: 0; container-type: inline-size; }
+.figure-frame--annual :is(figcaption, .figure-scroll-hint, .figure-download) { padding-inline: 1rem; }
+.figure-scroll-hint { margin: 0 0 .5rem; color: var(--muted); font-size: .9rem; }
+.figure-frame--annual .figure-frame__content { overflow-x: auto; overscroll-behavior-inline: contain; }
+.figure-frame--annual img { display: block; width: max(100%, 680px); max-width: none; }
+@container (min-width: 680px) {
+  .figure-scroll-hint { display: none; }
+}
 .table-frame { max-width: 100%; overflow-x: auto; border: 1px solid var(--rule); background: var(--white); overscroll-behavior-inline: contain; }
 .table-frame table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: left; }
 .table-frame th, .table-frame td { min-width: 8rem; padding: .8rem 1rem; border-bottom: 1px solid var(--rule); }
@@ -166,6 +175,8 @@ main { min-height: 55vh; }
   .research-details:not([open]) > .research-details__content { display: block !important; }
   a { color: inherit; text-decoration: underline; }
   .figure-frame, .notice, .table-frame tr { break-inside: avoid; }
+  .figure-scroll-hint { display: none; }
+  .figure-frame--annual img { width: 100%; }
   .table-frame { overflow: visible; }
   .table-frame th, .table-frame td { min-width: 0; padding: .25rem .35rem; font-size: 8pt; overflow-wrap: anywhere; }
   [data-copy-citation-target], [data-copy-citation-feedback] { display: none; }
