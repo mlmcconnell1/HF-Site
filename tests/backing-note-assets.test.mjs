@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const load = async () => (await runVerification({ root, source: 'fixtures' }))
   .find((item) => item.slug === 'fixture-verdict-change');
+const loadMixed = async () => (await runVerification({ root, source: 'fixtures' }))
+  .find((item) => item.slug === 'fixture-mixed');
 
 test('selects only digest-verified attachment bytes for active public notes', async () => {
   const selected = verifiedBackingNoteAssets(await load());
@@ -85,4 +87,65 @@ test('rejects note record edits that do not match canonical metadata', async () 
   const item = await load();
   item.provenance.backing_notes[0].assets = ['backing-notes/referral-timing/r2.md'];
   assert.throws(() => verifiedBackingNoteAssets(item), /canonical metadata mismatch/);
+});
+
+test('mixed fixture pins three notes, a linked CSV, a shared investigation and a preliminary account', async () => {
+  const item = await loadMixed();
+  assert.ok(item);
+  const notes = item.provenance.backing_notes;
+  assert.deepEqual(notes.map(({ note_id, revision }) => `${note_id}@${revision}`), [
+    'annual-change@1', 'annual-sensitivity@1', 'turnstile-followup@1',
+  ]);
+  assert.equal(verifiedBackingNoteAssets(item).length, 1);
+  assert.equal(notes[0].investigations[0], 'annual-shelter-panel@1');
+  assert.deepEqual(notes[0].investigation_records, notes[1].investigation_records);
+  assert.deepEqual(notes[0].investigation_records[0].evidence, []);
+  assert.deepEqual(notes[2].investigations, ['turnstile-check@1']);
+  assert.deepEqual(notes[2].investigation_records, [{
+    kind: 'preliminary', id: 'turnstile-check', revision: 1,
+    method: 'Review of follow-up data availability',
+  }]);
+  assert.deepEqual(notes[2].assets, []);
+  const csv = item.verifiedFiles.get(notes[0].assets[0]).toString();
+  assert.match(csv, /^analysis,variant,term,estimate,/);
+  const first = item.verifiedFiles.get(notes[0].path).toString();
+  const last = item.verifiedFiles.get(notes[2].path).toString();
+  assert.match(first, /## Did shelter use change across the annual panel\?/);
+  assert.match(first, /assets\/annual-estimates\.csv/);
+  assert.match(last, /question: "Could turnstiles confirm the change in shelter use\?"/);
+  assert.match(last, /^# Could turnstiles confirm the change in shelter use\?/m);
+  assert.match(last, /We dropped this check/);
+});
+
+test('mixed fixture rejects changed attachment and note bytes', async () => {
+  const item = await loadMixed();
+  const attachment = item.provenance.backing_notes[0].assets[0];
+  item.verifiedFiles.set(attachment, Buffer.from('changed'));
+  assert.throws(() => verifiedBackingNoteAssets(item), /source changed after verification/);
+
+  const fresh = await loadMixed();
+  fresh.verifiedFiles.set(fresh.provenance.backing_notes[2].path, Buffer.from('changed'));
+  assert.throws(() => verifiedBackingNoteAssets(fresh), /backing note digest mismatch/);
+});
+
+test('refreshed metadata pins cannot disguise invalid preliminary or shared records', async () => {
+  for (const [index, change, reason] of [
+    [1, note => { note.investigation_records[0].method = 'Changed method'; }, /conflicting shared investigation/],
+    [2, note => { note.investigation_records[0].results = []; }, /preliminary investigation requires only/],
+    [2, note => { note.investigation_records[0].kind = 'unknown'; }, /unsupported investigation kind/],
+    [2, note => { note.assets.push('backing-notes/turnstile-followup/assets/data.csv'); }, /stand alone without assets/],
+  ]) {
+    const item = await loadMixed();
+    const note = item.provenance.backing_notes[index];
+    const path = note.path.replace(/\.md$/, '.json');
+    const copy = JSON.parse(item.verifiedFiles.get(path));
+    change(copy);
+    Object.assign(note, copy);
+    const bytes = Buffer.from(JSON.stringify(copy, (_, value) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value));
+    item.verifiedFiles.set(path, bytes);
+    item.provenance.asset_sha256[path] = createHash('sha256').update(bytes).digest('hex');
+    assert.throws(() => verifiedBackingNoteAssets(item), reason);
+  }
 });

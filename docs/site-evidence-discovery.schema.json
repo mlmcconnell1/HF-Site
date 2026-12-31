@@ -25,7 +25,7 @@
       "type": "object", "additionalProperties": false, "required": ["finding", "note_id", "revision", "url"],
       "properties": {
         "finding": { "type": "string" }, "note_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-        "revision": { "type": "integer", "minimum": 1 }, "url": { "type": "string", "pattern": "^/backing-notes/[a-z0-9-]+/$" }
+        "revision": { "type": "integer", "minimum": 1 }, "url": { "type": "string", "pattern": "^/backing-notes/[a-z0-9-]+/(#note-[a-z0-9-]+-[1-9][0-9]*)?$" }
       }
     },
     "claim": {

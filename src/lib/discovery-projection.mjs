@@ -4,7 +4,8 @@ function noteLinks(provenance, page) {
   if (page.status !== 'active' || page.distribution_status === 'private' || !Array.isArray(provenance.backing_notes)) return [];
   return provenance.backing_notes.flatMap((note) => {
     if (!isRecord(note) || typeof note.note_id !== 'string' || typeof note.finding !== 'string' || !Number.isSafeInteger(note.revision) || note.revision < 1) return [];
-    return [{ finding: note.finding, note_id: note.note_id, revision: note.revision, url: `/backing-notes/${page.slug}/` }];
+    const fragment = provenance.backing_notes.length > 1 ? `#note-${note.note_id}-${note.revision}` : '';
+    return [{ finding: note.finding, note_id: note.note_id, revision: note.revision, url: `/backing-notes/${page.slug}/${fragment}` }];
   });
 }
 

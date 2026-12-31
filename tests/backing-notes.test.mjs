@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activePublicBackingNotes, renderBackingNote } from '../src/lib/backing-notes.ts';
+import { activePublicBackingNotes, backingNoteTitle, renderBackingNote } from '../src/lib/backing-notes.ts';
 import { runVerification } from '../scripts/lib/package-assets.mjs';
 
 const note = {
@@ -27,6 +27,42 @@ test('local fragment links resolve within the pinned note', async () => {
   assert.match((await renderBackingNote('sample', note, files)).html, /href="#user-content-analysis-note-2-0-investigation"/);
   files.set(note.path, bytes(markdown + '\n[Broken](#missing)'));
   await assert.rejects(renderBackingNote('sample', note, files), /target does not exist/);
+});
+
+test('multi-note titles use verified question text and preserve authored heading fragments', async () => {
+  const first = {
+    ...note,
+    note_id: 'question-one',
+    path: 'backing-notes/question-one/r1.md',
+    revision: 1,
+    investigations: [],
+    investigation_records: [],
+    assets: [],
+  };
+  const source = `---\nschema: hhp-backing-notes/v1\nfinding: question-one\nrevision: 1\nquestion: Does the estimate survive the alternate fit?\ninvestigations: []\n---\n\n## Does the estimate survive the alternate fit?\n\nThis account checks whether the result depends on the fitted specification.\n\n## Comparison\n\nThe alternate fit is included for context.\n\n[Return to the question](#does-the-estimate-survive-the-alternate-fit)\n`;
+  const files = new Map([[first.path, bytes(source)]]);
+  assert.equal(backingNoteTitle(first, files), 'Does the estimate survive the alternate fit?');
+  const result = await renderBackingNote('sample-finding', first, files, '0');
+  assert.match(result.html, /<h2 id="user-content-question-one-1-0-does-the-estimate-survive-the-alternate-fit">/);
+  assert.match(result.html, /href="#user-content-question-one-1-0-does-the-estimate-survive-the-alternate-fit"/);
+  assert.deepEqual(result.investigations, []);
+  assert.deepEqual(result.attachments, []);
+});
+
+test('renders preliminary investigation records without inventing empty replay details', async () => {
+  const preliminary = {
+    ...note,
+    note_id: 'preliminary-account',
+    path: 'backing-notes/preliminary-account/r1.md',
+    revision: 1,
+    investigations: ['initial-review@1'],
+    investigation_records: [{ kind: 'preliminary', id: 'initial-review', revision: 1, method: 'A concise preliminary review.' }],
+    assets: [],
+  };
+  const source = `---\nschema: hhp-backing-notes/v1\nfinding: preliminary-account\nrevision: 1\ninvestigations:\n  - initial-review@1\nquestion: What does the preliminary review tell us?\n---\n\nA short account of the preliminary assessment.\n`;
+  const result = await renderBackingNote('sample-finding', preliminary, new Map([[preliminary.path, bytes(source)]]));
+  assert.equal(result.title, 'What does the preliminary review tell us?');
+  assert.equal(result.investigations[0].kind, 'preliminary');
 });
 
 test('rejects missing, mismatched, and unverified attachment files', async () => {

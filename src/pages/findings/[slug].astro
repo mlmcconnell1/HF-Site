@@ -9,6 +9,7 @@ import PressExcerpt from '../../components/PressExcerpt.astro';
 import PressAssets from '../../components/PressAssets.astro';
 import VerdictToken from '../../components/VerdictToken.astro';
 import { getVerdict } from '../../lib/verdicts';
+import { activePublicBackingNotes, backingNoteTitle } from '../../lib/backing-notes';
 import { renderPublicationMarkdown } from '../../lib/markdown';
 import { citationSource } from '../../lib/site-routes';
 import { stripEmbeddedCreditSection } from '../../../scripts/lib/source-credits.mjs';
@@ -40,7 +41,9 @@ const { finding, record, allFindings } = Astro.props as { finding: FindingEntry;
 const data = finding.data;
 const isRetracted = data.status === 'retracted';
 const canReview = data.status === 'active' && data.distribution_status !== 'private';
-const hasNotes = canReview && Boolean(record.provenance.backing_notes?.length);
+const notes = record.provenance.bundle?.distribution_status === 'private' ? [] :
+  activePublicBackingNotes(record.provenance.backing_notes, data.status, data.distribution_status);
+const hasNotes = notes.length > 0;
 const latest = data.history.at(-1)!;
 const entries = new Map(allFindings.map((entry) => [entry.data.slug, entry]));
 const replacement = data.status === 'superseded' && data.superseded_by ? entries.get(data.superseded_by) : undefined;
@@ -155,6 +158,7 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
     )}
     {!isRetracted && <nav class="finding-evidence-jump" aria-label="Evidence navigation">
       {canReview && <a href="#press">Citation and reuse</a>}
+      {notes.length > 1 && <a href="#investigation-questions">Investigation questions</a>}
       <a href="#research-details">Jump to evidence files and research details</a>
     </nav>}
 
@@ -226,6 +230,15 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
           <nav class="finding-evidence" aria-label="Methods and reproduction">
             <a href={`/backing-notes/${data.slug}/`}>How we tested this finding</a>
             <a href={bundle.public_url} rel="noopener noreferrer">Open the research bundle</a>
+            {notes.length > 1 && (
+              <ol id="investigation-questions" aria-label="Investigation questions">
+                {notes.map(note => <li>
+                  <a href={`/backing-notes/${data.slug}/#note-${note.note_id}-${note.revision}`}>
+                    {backingNoteTitle(note, record.verifiedFiles)}
+                  </a> · Revision {note.revision}
+                </li>)}
+              </ol>
+            )}
           </nav>
         )}
         <ResearchDetails summary="Research details" summaryId="research-details">
@@ -308,7 +321,9 @@ for (const warning of rendered?.warnings ?? []) console.warn(warning);
   .finding-page { --reading-measure: 43rem; }
   .finding-header { margin-bottom: 2rem; }
   .finding-evidence { display: flex; gap: .75rem 1.5rem; flex-wrap: wrap; align-items: baseline; margin: 1.5rem 0; }
-  .finding-evidence a:first-child { font-size: 1.1rem; font-weight: 700; }
+  .finding-evidence > a:first-child { font-size: 1.1rem; font-weight: 700; }
+  #investigation-questions { flex-basis: 100%; margin: 0; padding-inline-start: 1.5rem; }
+  #investigation-questions li + li { margin-block-start: .6rem; }
   .finding-header h1 { margin: 0; }
   .finding-verdict { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.4rem; }
   .finding-base-verdict { display: inline-flex; align-items: center; gap: .55rem; color: var(--muted); font-size: .72rem; }

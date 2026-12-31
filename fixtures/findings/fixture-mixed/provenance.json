@@ -25,7 +25,10 @@
   "published_at": "2026-11-29T18:00:00Z",
   "source_files": {
     "publications/fixture-mixed/publication.yaml": "5d7ed5106788a0f6e13712a1dc88a28aab6f68f4e3e80c1d6cd8c6632d1b602d",
-    "publications/fixture-mixed/narrative.md": "95df8edd1cf0719bd88a6e35460664fe0f9179096bf664f791848f067690d823"
+    "publications/fixture-mixed/narrative.md": "95df8edd1cf0719bd88a6e35460664fe0f9179096bf664f791848f067690d823",
+    "publications/fixture-mixed/notes/annual-change.md": "53c58e358d8be0bfb885932def9fc5ff3d575bf371e186b1d4c589cd80031a3e",
+    "publications/fixture-mixed/notes/annual-sensitivity.md": "f6ca6b685065bcc8e73e4af08cea4a8191422e1119516a8baf9e476526c6afbe",
+    "publications/fixture-mixed/notes/turnstile-followup.md": "f9bdb35e818db39dc45913863aa767781dc569e5eed300186b190379a88c737f"
   },
   "placeholders": [],
   "result_values": [
@@ -124,34 +127,6 @@
   "permission_decisions": [
     {
       "path": "findings.json",
-      "assumed_sources": [],
-      "source_credits": {
-        "schema_version": "source-credits/1",
-        "status": "complete",
-        "warnings": [],
-        "sources": [{
-          "source_id": "synthetic/example",
-          "title": "Synthetic observations",
-          "producer": "Example Research Group",
-          "version": "2026",
-          "source_url": "https://example.org/synthetic-observations",
-          "license_name": "Synthetic terms",
-          "license_url": "https://example.org/synthetic-source-terms",
-          "license_status": "allowed",
-          "credit": "Example Research Group. Synthetic observations, 2026 edition.",
-          "credit_type": "required",
-          "modification_notice": "Values grouped for illustration.",
-          "placement": "source_list",
-          "artifacts": [
-            {"id": "data/fixture-mixed-coefficients.csv", "path": "data/fixture-mixed-coefficients.csv"},
-            {"id": "data/fixture-mixed-estimates.csv", "path": "data/fixture-mixed-estimates.csv"},
-            {"id": "data/fixture-mixed-fit.csv", "path": "data/fixture-mixed-fit.csv"},
-            {"id": "data/fixture-mixed-variants.csv", "path": "data/fixture-mixed-variants.csv"},
-            {"id": "figures/fixture-mixed-estimates.svg", "path": "figures/fixture-mixed-estimates.svg"},
-            {"id": "index.md", "path": "index.md"}
-          ]
-        }]
-      },
       "strict_disposition": "included",
       "parents": [
         "findings.json"
@@ -169,6 +144,54 @@
             }
           ]
         }
+      },
+      "assumed_sources": [],
+      "source_credits": {
+        "schema_version": "source-credits/1",
+        "status": "complete",
+        "warnings": [],
+        "sources": [
+          {
+            "source_id": "synthetic/example",
+            "title": "Synthetic observations",
+            "producer": "Example Research Group",
+            "version": "2026",
+            "source_url": "https://example.org/synthetic-observations",
+            "license_name": "Synthetic terms",
+            "license_url": "https://example.org/synthetic-source-terms",
+            "license_status": "allowed",
+            "credit": "Example Research Group. Synthetic observations, 2026 edition.",
+            "credit_type": "required",
+            "modification_notice": "Values grouped for illustration.",
+            "placement": "source_list",
+            "artifacts": [
+              {
+                "id": "data/fixture-mixed-coefficients.csv",
+                "path": "data/fixture-mixed-coefficients.csv"
+              },
+              {
+                "id": "data/fixture-mixed-estimates.csv",
+                "path": "data/fixture-mixed-estimates.csv"
+              },
+              {
+                "id": "data/fixture-mixed-fit.csv",
+                "path": "data/fixture-mixed-fit.csv"
+              },
+              {
+                "id": "data/fixture-mixed-variants.csv",
+                "path": "data/fixture-mixed-variants.csv"
+              },
+              {
+                "id": "figures/fixture-mixed-estimates.svg",
+                "path": "figures/fixture-mixed-estimates.svg"
+              },
+              {
+                "id": "index.md",
+                "path": "index.md"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -224,6 +247,124 @@
     "data/fixture-mixed-estimates.csv": "00e78db8f7fb52bc024a6d5188d2695384fcf0baf05e3c184a3d800f317bc804",
     "data/fixture-mixed-coefficients.csv": "00e78db8f7fb52bc024a6d5188d2695384fcf0baf05e3c184a3d800f317bc804",
     "data/fixture-mixed-fit.csv": "3cd87640fbf913844f4dd7469536635af37435e3970a61a533194562c63f60ae",
-    "data/fixture-mixed-variants.csv": "5b2856c7839a23ada32f5842dbf2e9c966a48e9b3cd7002f3dec5abd02f3c49a"
-  }
+    "data/fixture-mixed-variants.csv": "5b2856c7839a23ada32f5842dbf2e9c966a48e9b3cd7002f3dec5abd02f3c49a",
+    "backing-notes/annual-change/assets/annual-estimates.csv": "00e78db8f7fb52bc024a6d5188d2695384fcf0baf05e3c184a3d800f317bc804",
+    "backing-notes/annual-change/r1.md": "53c58e358d8be0bfb885932def9fc5ff3d575bf371e186b1d4c589cd80031a3e",
+    "backing-notes/annual-change/r1.json": "373167f37c4785e6340e3ea9c131506fd9c7035b4275f28e9f28315bbc95f80c",
+    "backing-notes/annual-sensitivity/r1.md": "f6ca6b685065bcc8e73e4af08cea4a8191422e1119516a8baf9e476526c6afbe",
+    "backing-notes/annual-sensitivity/r1.json": "a13d0938582e653b85e226e66bb6567383e2a5bfdb081f115021378d2f261d0c",
+    "backing-notes/turnstile-followup/r1.md": "f9bdb35e818db39dc45913863aa767781dc569e5eed300186b190379a88c737f",
+    "backing-notes/turnstile-followup/r1.json": "a142693f8b93d4bfe81364a7b5d06bd84cbfba532887154f65dd4f203d3d88a1"
+  },
+  "backing_notes": [
+    {
+      "assets": [
+        "backing-notes/annual-change/assets/annual-estimates.csv"
+      ],
+      "finding": "synthetic-effect",
+      "investigation_records": [
+        {
+          "id": "annual-shelter-panel",
+          "method": "Synthetic annual shelter panel comparison",
+          "evidence": [],
+          "replay_inputs": [
+            {
+              "reference": "inputs/annual-shelter.csv",
+              "sha256": "46cff8461a47a419415025344bcc9a7f93e4997bb3b6c9fdf19e53788d9fc0a8"
+            }
+          ],
+          "results": [
+            {
+              "data_sha256": "67444316e38567eaace5e783c20464a16e406332b2ed79f902cc550e5e3feea7",
+              "finding": "synthetic-effect",
+              "manifest_sha256": "9dee093158c1260248c263a9ffe7dc1fff1ec27e462306caba926aa926876afa",
+              "recipe_id": "synthetic-fixture-mixed-recipe",
+              "row_selector": {
+                "analysis": "fit",
+                "term": "synthetic_measure",
+                "variant": "base"
+              },
+              "run_id": "synthetic-fixture-mixed-run-001",
+              "table": "results/regression_estimates.parquet",
+              "variant": "base"
+            }
+          ],
+          "revision": 1,
+          "software": {
+            "simulator": "1.0"
+          }
+        }
+      ],
+      "investigations": [
+        "annual-shelter-panel@1"
+      ],
+      "note_id": "annual-change",
+      "path": "backing-notes/annual-change/r1.md",
+      "revision": 1,
+      "sha256": "53c58e358d8be0bfb885932def9fc5ff3d575bf371e186b1d4c589cd80031a3e"
+    },
+    {
+      "assets": [],
+      "finding": "synthetic-effect",
+      "investigation_records": [
+        {
+          "id": "annual-shelter-panel",
+          "method": "Synthetic annual shelter panel comparison",
+          "evidence": [],
+          "replay_inputs": [
+            {
+              "reference": "inputs/annual-shelter.csv",
+              "sha256": "46cff8461a47a419415025344bcc9a7f93e4997bb3b6c9fdf19e53788d9fc0a8"
+            }
+          ],
+          "results": [
+            {
+              "data_sha256": "67444316e38567eaace5e783c20464a16e406332b2ed79f902cc550e5e3feea7",
+              "finding": "synthetic-effect",
+              "manifest_sha256": "9dee093158c1260248c263a9ffe7dc1fff1ec27e462306caba926aa926876afa",
+              "recipe_id": "synthetic-fixture-mixed-recipe",
+              "row_selector": {
+                "analysis": "fit",
+                "term": "synthetic_measure",
+                "variant": "base"
+              },
+              "run_id": "synthetic-fixture-mixed-run-001",
+              "table": "results/regression_estimates.parquet",
+              "variant": "base"
+            }
+          ],
+          "revision": 1,
+          "software": {
+            "simulator": "1.0"
+          }
+        }
+      ],
+      "investigations": [
+        "annual-shelter-panel@1"
+      ],
+      "note_id": "annual-sensitivity",
+      "path": "backing-notes/annual-sensitivity/r1.md",
+      "revision": 1,
+      "sha256": "f6ca6b685065bcc8e73e4af08cea4a8191422e1119516a8baf9e476526c6afbe"
+    },
+    {
+      "assets": [],
+      "finding": "synthetic-effect",
+      "investigation_records": [
+        {
+          "kind": "preliminary",
+          "id": "turnstile-check",
+          "revision": 1,
+          "method": "Review of follow-up data availability"
+        }
+      ],
+      "investigations": [
+        "turnstile-check@1"
+      ],
+      "note_id": "turnstile-followup",
+      "path": "backing-notes/turnstile-followup/r1.md",
+      "revision": 1,
+      "sha256": "f9bdb35e818db39dc45913863aa767781dc569e5eed300186b190379a88c737f"
+    }
+  ]
 }

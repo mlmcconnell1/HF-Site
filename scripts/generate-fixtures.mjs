@@ -503,10 +503,92 @@ Compare the base fit for synthetic_measure with the estimate table. Record any d
   return note;
 }
 
+function addMixedBackingNotes(fixture, assets) {
+  const sharedInvestigation = {
+    id: 'annual-shelter-panel', method: 'Synthetic annual shelter panel comparison',
+    evidence: [],
+    replay_inputs: [{ reference: 'inputs/annual-shelter.csv', sha256: sha256('synthetic-annual-shelter-input') }],
+    results: [{
+      data_sha256: sha256('synthetic-annual-shelter-result'), finding: fixture.finding.id,
+      manifest_sha256: fixture.bundle.manifest_sha256, recipe_id: fixture.bundle.recipe_id,
+      row_selector: { analysis: 'fit', term: 'synthetic_measure', variant: 'base' },
+      run_id: fixture.bundle.run_id, table: 'results/regression_estimates.parquet', variant: 'base',
+    }],
+    revision: 1, software: { simulator: '1.0' },
+  };
+  const specifications = [
+    {
+      noteId: 'annual-change', revision: 1, investigationRecords: [sharedInvestigation],
+      heading: 'Did shelter use change across the annual panel?',
+      paragraph: 'The base fit estimates a decrease in synthetic shelter use, with the interval below zero.',
+      csv: true,
+      tail: '\n\n[Download the annual estimates](assets/annual-estimates.csv)\n',
+    },
+    {
+      noteId: 'annual-sensitivity', revision: 1, investigationRecords: [sharedInvestigation],
+      heading: 'Does the annual estimate survive a sensitivity check?',
+      paragraph: 'The alternative fit shows no meaningful effect, which makes the overall answer sensitive to specification.',
+      csv: false,
+      tail: '',
+    },
+    {
+      noteId: 'turnstile-followup', revision: 1,
+      heading: 'Could turnstiles confirm the change in shelter use?',
+      paragraph: 'We dropped this check because the simulated shelters had no turnstile counts. It adds no evidence for or against the decrease.',
+      investigationRecords: [{ kind: 'preliminary', id: 'turnstile-check', revision: 1, method: 'Review of follow-up data availability' }],
+      csv: false,
+      tail: '',
+    },
+  ];
+  return specifications.map(({ noteId, revision, investigationRecords, heading, paragraph, csv, tail }) => {
+    const base = `backing-notes/${noteId}`;
+    const preliminary = investigationRecords[0].kind === 'preliminary';
+    const investigations = investigationRecords.map(record => `${record.id}@${record.revision}`);
+    const markdown = [
+      '---', 'schema: hhp-backing-notes/v1', `finding: ${noteId}`, `revision: ${revision}`,
+      `investigations: [${investigations.join(', ')}]`,
+      ...(preliminary ? [`question: ${yamlString(heading)}`] : []), '---', '',
+      `${preliminary ? '# ' : '## '}${heading}`, '', paragraph, tail,
+    ].join('\n');
+    const files = csv ? { 'annual-estimates.csv': csvAsset(fixture) } : {};
+    for (const [name, bytes] of Object.entries(files)) {
+      const assetPath = `${base}/assets/${name}`;
+      assets[assetPath] = bytes;
+    }
+    const note = {
+      assets: Object.keys(files).map(name => `${base}/assets/${name}`), finding: fixture.finding.id,
+      investigation_records: investigationRecords, investigations,
+      note_id: noteId, path: `${base}/r${revision}.md`, revision, sha256: sha256(markdown),
+    };
+    assets[note.path] = markdown;
+    assets[`${base}/r${revision}.json`] = JSON.stringify(note, (_, value) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
+    return note;
+  });
+}
+
 async function writePackage(fixture) {
   const packageDir = path.join(fixtureRoot, fixture.slug);
   await mkdir(packageDir, { recursive: true });
-  const index = fixture.status === 'retracted' ? tombstoneFrontmatter() : yamlFrontmatter(fixture);
+  let index = fixture.status === 'retracted' ? tombstoneFrontmatter() : yamlFrontmatter(fixture);
+  const credited = ['fixture-mixed', 'fixture-supports'].includes(fixture.slug);
+  if (credited) index += `
+## Dataset credits
+
+Copyable credits for the datasets contributing to this finding.
+
+### Synthetic observations
+
+Example Research Group. Synthetic observations, 2026 edition.
+
+Credit type: required.
+Modification notice: Values grouped for illustration.
+Placement: source_list
+Dataset: https://example.org/synthetic-observations
+Version: 2026
+License: Synthetic terms — https://example.org/synthetic-source-terms
+`;
   await writeFile(path.join(packageDir, 'index.md'), index, 'utf8');
   if (fixture.status === 'retracted') {
     const sidecar = { publication_format_version: 1, asset_sha256: { 'index.md': sha256(index) } };
@@ -520,7 +602,8 @@ async function writePackage(fixture) {
     [`data/${fixture.fitName}`]: 'analysis,variant,n,n_clusters,r2,r2_within\nfit,base,120,20,0.42,0.30\n',
     [`data/${fixture.variantsName}`]: variantsCsvAsset(fixture),
   };
-  const note = fixture.slug === 'fixture-verdict-change' ? addBackingNote(fixture, assets) : null;
+  const notes = fixture.slug === 'fixture-verdict-change' ? [addBackingNote(fixture, assets)]
+    : fixture.slug === 'fixture-mixed' ? addMixedBackingNotes(fixture, assets) : [];
   for (const [assetPath, contents] of Object.entries(assets)) {
     const target = path.join(packageDir, assetPath);
     assertFixtureOnly(target);
@@ -528,11 +611,32 @@ async function writePackage(fixture) {
     await writeFile(target, contents, 'utf8');
   }
   const sidecar = provenance(fixture, { 'index.md': index, ...assets });
-  if (note) {
-    sidecar.backing_notes = [note];
-    sidecar.source_files[`publications/${fixture.slug}/notes/referral.md`] = note.sha256;
-    for (const file of note.investigation_records[0].evidence) {
-      sidecar.source_files[`publications/${fixture.slug}/${file.path}`] = file.sha256;
+  if (credited) {
+    for (const row of sidecar.permission_decisions) row.sources['synthetic/example'].row_level = 'allowed';
+    const decision = sidecar.permission_decisions.find(row => row.path === 'findings.json');
+    decision.assumed_sources = [];
+    decision.source_credits = {
+      schema_version: 'source-credits/1', status: 'complete', warnings: [],
+      sources: [{
+        source_id: 'synthetic/example', title: 'Synthetic observations', producer: 'Example Research Group',
+        version: '2026', source_url: 'https://example.org/synthetic-observations',
+        license_name: 'Synthetic terms', license_url: 'https://example.org/synthetic-source-terms',
+        license_status: 'allowed', credit: 'Example Research Group. Synthetic observations, 2026 edition.',
+        credit_type: 'required', modification_notice: 'Values grouped for illustration.', placement: 'source_list',
+        artifacts: [...sidecar.artifacts.map(row => row.path), 'index.md'].sort().map(path => ({ id: path, path })),
+      }],
+    };
+  }
+  if (notes.length) {
+    sidecar.backing_notes = notes;
+    for (const note of notes) {
+      const source = note.note_id === 'referral-timing' ? 'referral' : note.note_id;
+      sidecar.source_files[`publications/${fixture.slug}/notes/${source}.md`] = note.sha256;
+      for (const investigation of note.investigation_records) {
+        for (const file of investigation.evidence ?? []) {
+          sidecar.source_files[`publications/${fixture.slug}/${file.path}`] = file.sha256;
+        }
+      }
     }
   }
   await writeFile(path.join(packageDir, 'provenance.json'), `${JSON.stringify(sidecar, null, 2)}\n`, 'utf8');
@@ -564,10 +668,15 @@ function refreshRecentHistory(fixture, asOf) {
 }
 
 async function main() {
+  const onlyIndex = process.argv.indexOf('--only');
+  const onlySlug = onlyIndex === -1 ? null : process.argv[onlyIndex + 1];
+  if (onlyIndex !== -1 && (!onlySlug || !fixtures.some((fixture) => fixture.slug === onlySlug))) {
+    throw new Error('--only requires a known fixture slug');
+  }
   const asOf = parseAsOf(process.argv.slice(2));
   const recent = fixtures.find((fixture) => fixture.slug === 'fixture-verdict-change');
   refreshRecentHistory(recent, asOf);
-  for (const fixture of fixtures) {
+  for (const fixture of fixtures.filter((item) => !onlySlug || item.slug === onlySlug)) {
     fixture.publishedAt ??= timestamp(anchorDate);
     fixture.history ??= [{ published_at: fixture.publishedAt, run_id: fixture.runId, manifest_sha256: fixture.bundle.manifest_sha256, headline_verdict: fixture.headlineVerdict, lock_status: fixture.lockStatus, status: fixture.status, change_note: fixture.changeNote }];
     if (fixture.slug === 'fixture-superseded') {
@@ -578,7 +687,12 @@ async function main() {
     fixture.body = bodyFor(fixture);
     await writePackage(fixture);
   }
-  await writePackage(tombstone);
+  if (!onlySlug) await writePackage(tombstone);
+
+  if (onlySlug) {
+    console.log(`Generated synthetic fixture package ${onlySlug} (targeted output).`);
+    return;
+  }
 
   const entries = fixtures.map((fixture) => indexEntry(
     fixture,

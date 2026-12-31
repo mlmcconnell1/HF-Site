@@ -265,6 +265,48 @@ test('anonymous evidence endpoints agree with HTML and omit withdrawn files', as
   for (const name of ['estimate.csv', 'interval.svg']) expect((await request.get(path + 'assets/' + name)).status()).toBe(200);
 });
 
+test('investigation questions link to their revisions and evidence without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 360, height: 800 } });
+  const finding = '/findings/fixture-mixed/';
+  const evidence = await (await page.request.get(finding + 'evidence.json')).json();
+  expect(evidence.backing_notes).toHaveLength(3);
+  for (const { url, revision, note_id } of evidence.backing_notes) {
+    await page.goto(finding);
+    const link = page.locator(`#investigation-questions a[href="${url}"]`);
+    const question = (await link.innerText()).trim();
+    expect(question).toMatch(/\?$/);
+    expect(question).not.toContain(note_id);
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(url);
+    const section = page.locator('.backing-note:target');
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText(question);
+    await expect(section).toContainText(new RegExp(`revision ${revision}`, 'i'));
+    await expect(section.locator('.editorial-copy p').first()).toBeVisible();
+    const contents = page.getByRole('navigation', { name: 'Backing note contents' });
+    await expect(contents.locator(`a[href="#note-${note_id}-${revision}"]`)).toContainText(question);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  }
+  const brief = page.locator('.backing-note:target');
+  await expect(brief).toContainText(/turnstiles/i);
+  await expect(brief).not.toContainText(/Replay inputs|Software|Pinned result rows|Verified attachments/);
+  await brief.getByRole('link', { name: 'Back to contents' }).click();
+  await expect(page.locator('#backing-notes-contents:target')).toBeVisible();
+  await page.locator('#backing-notes-contents li a').first().click();
+  await page.locator('.backing-note:target .shared-reference a').click();
+  await expect(page).toHaveURL(evidence.backing_notes[1].url);
+  const ids = await page.locator('[id]').evaluateAll(elements => elements.map(el => el.id));
+  expect(new Set(ids).size).toEqual(ids.length);
+  await expect(page.locator('main a[href="' + finding + 'evidence.json"]')).toBeVisible();
+  const csv = page.locator('.editorial-copy a[href$=".csv"]').first();
+  const response = await page.request.get(await csv.getAttribute('href'));
+  expect(response.ok()).toBeTruthy();
+  expect(await response.text()).toContain('synthetic_measure');
+  await page.locator('.backing-note:target').getByRole('link', { name: 'Return to the finding' }).click();
+  await expect(page).toHaveURL(finding);
+  await page.close();
+});
+
 test('glossary terms have shareable links without JavaScript', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled:false, viewport:{ width:360, height:800 } });
   await page.goto('/how-to-read/');
@@ -318,6 +360,8 @@ test('search UI finds question text and run IDs, narrows by verdict, and returns
   const results = page.locator('[data-pagefind-results]');
   await expect(query).toBeVisible();
 
+  await query.fill('turnstiles');
+  await expect(results.locator('a[href="/backing-notes/fixture-mixed/"]')).toBeVisible();
   await query.fill('referral-model');
   await expect(results.locator('a[href="/backing-notes/fixture-verdict-change/"]')).toBeVisible();
   await query.fill('In a simulation, did more outreach change shelter referrals?');
@@ -375,7 +419,7 @@ test('search excludes home, index, and static browse routes', async ({ page }) =
 
 test('axe reports no serious or critical violations on public pages and every fixture type', async ({ page }) => {
   test.setTimeout(60_000);
-  const routes = ['/', '/press/', '/findings/', '/how-to-read/', '/glossary/', '/topics/shelter-and-temporary-housing/', '/backing-notes/fixture-verdict-change/', ...fixtures.map((finding) => `/findings/${finding.slug}/`)];
+  const routes = ['/', '/press/', '/findings/', '/how-to-read/', '/glossary/', '/topics/shelter-and-temporary-housing/', '/backing-notes/fixture-verdict-change/', '/backing-notes/fixture-mixed/', ...fixtures.map((finding) => `/findings/${finding.slug}/`)];
   for (const route of routes) {
     await page.goto(route);
     const results = await new AxeBuilder({ page }).analyze();

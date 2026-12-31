@@ -27,7 +27,9 @@ function parseYamlNote(bytes, slug, path) {
   if (!match) fail(slug, `${path} has invalid YAML frontmatter`);
   const docs = parseAllDocuments(match[1], { version: '1.2', uniqueKeys: true });
   if (docs.length !== 1 || docs[0].errors.length || docs[0].warnings.length) fail(slug, `${path} has invalid YAML frontmatter`);
-  try { return docs[0].toJS({ mapAsMap: false }); } catch { fail(slug, `${path} has invalid YAML frontmatter`); }
+  try {
+    return { metadata: docs[0].toJS({ mapAsMap: false }), body: text.slice(match[0].length) };
+  } catch { fail(slug, `${path} has invalid YAML frontmatter`); }
 }
 
 function requireString(value, slug, label) {
@@ -38,7 +40,15 @@ function validateInvestigation(item, investigation) {
   const slug = item.slug;
   requireString(investigation?.id, slug, 'investigation id');
   requireString(investigation?.method, slug, 'investigation method');
-  if (!Number.isInteger(investigation.revision) || investigation.revision < 1) fail(slug, 'investigation revision must be positive');
+  if (!slugPattern.test(investigation.id)) fail(slug, 'invalid investigation id');
+  if (!Number.isSafeInteger(investigation.revision) || investigation.revision < 1) fail(slug, 'investigation revision must be positive');
+  if (investigation.kind === 'preliminary') {
+    if (Object.keys(investigation).length !== 4 || /[\p{C}\p{Zl}\p{Zp}]/u.test(investigation.method)) {
+      fail(slug, 'preliminary investigation requires only its identity, kind and printable method');
+    }
+    return `${investigation.id}@${investigation.revision}`;
+  }
+  if ('kind' in investigation) fail(slug, 'unsupported investigation kind');
   if (!investigation.software || typeof investigation.software !== 'object' || Array.isArray(investigation.software)
     || !Object.keys(investigation.software).length || Object.entries(investigation.software).some(([k, v]) => !k.trim() || typeof v !== 'string' || !v.trim())) {
     fail(slug, 'investigation software must map names to non-empty versions');
@@ -72,18 +82,21 @@ export function verifiedBackingNoteAssets(item) {
   const selected = [];
   const seenPaths = new Set();
   const shared = new Map();
+  const revisions = new Map();
+  const noteIds = new Set();
   const referenced = new Set();
   const cited = new Set((item.frontmatter.findings ?? []).map((finding) => finding.id));
   const sourceFiles = item.provenance.source_files ?? {};
   for (const record of records) {
     if (!record || !cited.has(record.finding) || !slugPattern.test(record.note_id ?? '')
-      || !Number.isInteger(record.revision) || record.revision < 1
+      || noteIds.has(record.note_id) || !Number.isSafeInteger(record.revision) || record.revision < 1
       || record.path !== `backing-notes/${record.note_id}/r${record.revision}.md`
       || seenPaths.has(record.path) || !Array.isArray(record.assets) || !Array.isArray(record.investigations)
-      || !Array.isArray(record.investigation_records)) {
+      || !Array.isArray(record.investigation_records) || !record.investigation_records.length) {
       fail(item.slug, 'provenance contains an invalid backing note record');
     }
     seenPaths.add(record.path);
+    noteIds.add(record.note_id);
     const noteBytes = item.verifiedFiles.get(record.path);
     const noteDigest = createHash('sha256').update(noteBytes ?? Buffer.alloc(0)).digest('hex');
     if (!noteBytes || item.provenance.asset_sha256[record.path] !== noteDigest || record.sha256 !== noteDigest) fail(item.slug, `backing note digest mismatch: ${record.path}`);
@@ -93,7 +106,7 @@ export function verifiedBackingNoteAssets(item) {
       || metadataBytes.toString('utf8') !== canonical(record)) fail(item.slug, `backing note canonical metadata mismatch: ${metadataPath}`);
     const parts = record.path.split('/');
     if (parts.length !== 3 || parts[0] !== 'backing-notes' || parts[1] !== record.note_id || parts[2] !== `r${record.revision}.md`) fail(item.slug, 'backing note path does not match its revision pin');
-    const noteMetadata = parseYamlNote(noteBytes, item.slug, record.path);
+    const { metadata: noteMetadata, body } = parseYamlNote(noteBytes, item.slug, record.path);
     if (noteMetadata?.schema !== 'hhp-backing-notes/v1' || noteMetadata.finding !== record.note_id
       || noteMetadata.revision !== record.revision || canonical(noteMetadata.investigations ?? []) !== canonical(record.investigations)) {
       fail(item.slug, `backing note frontmatter differs from its pinned identity: ${record.path}`);
@@ -102,9 +115,19 @@ export function verifiedBackingNoteAssets(item) {
     if (new Set(pinned).size !== pinned.length || canonical(pinned) !== canonical(record.investigations)) fail(item.slug, 'pinned investigation records differ from note references');
     for (const investigation of record.investigation_records) {
       const ref = `${investigation.id}@${investigation.revision}`;
+      if (revisions.has(investigation.id) && revisions.get(investigation.id) !== investigation.revision) {
+        fail(item.slug, `conflicting investigation revisions for ${investigation.id}`);
+      }
+      revisions.set(investigation.id, investigation.revision);
       if (shared.has(ref) && canonical(shared.get(ref)) !== canonical(investigation)) fail(item.slug, `conflicting shared investigation record: ${ref}`);
       shared.set(ref, investigation);
+      if (investigation.kind === 'preliminary') {
+        if (!body.trim()) fail(item.slug, 'preliminary investigation requires an authored account');
+        if (pinned.length !== 1 || record.assets.length) fail(item.slug, 'preliminary investigation must stand alone without assets');
+        continue;
+      }
       for (const result of investigation.results) {
+        if (!cited.has(result.finding)) fail(item.slug, `backing note result ${ref} refers to an uncited finding`);
         for (const field of ['run_id', 'recipe_id', 'manifest_sha256']) {
           if (result[field] !== item.provenance.bundle?.[field]) fail(item.slug, `backing note result ${ref} refers to a different bundle`);
         }
@@ -129,7 +152,7 @@ export function verifiedBackingNoteAssets(item) {
     referenced.add(record.path);
     referenced.add(metadataPath);
     for (const investigation of record.investigation_records) {
-      for (const evidence of investigation.evidence) {
+      for (const evidence of investigation.evidence ?? []) {
         const sourceRef = `publications/${item.slug}/${evidence.path}`;
         const target = `backing-notes/${record.note_id}/assets/${evidence.path.split('/').at(-1)}`;
         if (sourceFiles[sourceRef] !== evidence.sha256 || !record.assets.includes(target)

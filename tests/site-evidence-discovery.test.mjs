@@ -54,6 +54,20 @@ test('all records preserve the released identity, history and claim links', () =
   }
 });
 
+test('multiple notes for one claim have distinct revision links in publication order', () => {
+  const item = packages.find(record => record.slug === 'fixture-mixed');
+  const doc = projectEvidenceRecord(item, item.frontmatter);
+  const notes = item.provenance.backing_notes;
+  assert.equal(notes.length, 3);
+  assert.deepEqual(doc.backing_notes.map(note => note.url),
+    notes.map(note => `/backing-notes/fixture-mixed/#note-${note.note_id}-${note.revision}`));
+  for (const note of doc.backing_notes) {
+    assert.equal(note.finding, 'synthetic-effect');
+    assert.match(note.url, new RegExp(schema.$defs.note.properties.url.pattern));
+  }
+  assert.deepEqual(projectEvidenceRecord(item, {...item.frontmatter, status: 'superseded'}).backing_notes, []);
+});
+
 test('note identity is distinct from publication and claim IDs', () => {
   const doc = projectEvidenceRecord(sample, sample.frontmatter);
   assert.deepEqual(doc.backing_notes, [{finding: 'synthetic-effect', note_id: 'referral-timing', revision: 2, url: '/backing-notes/fixture-verdict-change/'}]);

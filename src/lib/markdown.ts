@@ -34,6 +34,8 @@ export interface MarkdownOptions {
   /** Opt-in resolver for explicitly verified images; omitted editorial images remain forbidden. */
   resolveImage?: (href: string) => string | null;
   headingIdPrefix?: string;
+  /** A note's opening heading can serve as its section title. */
+  noteHeading?: 'authored' | 'separate';
 }
 
 export interface PublicationMarkdownOptions extends MarkdownOptions {
@@ -67,6 +69,11 @@ function plainText(node: TextNode): string {
   if (node.type === 'text' || node.type === 'inlineCode') return node.value ?? '';
   if ('children' in node) return (node.children ?? []).map(plainText).join('');
   return '';
+}
+
+export function openingHeading(source: string): string {
+  const first = unified().use(remarkParse).use(remarkGfm).parse(source).children[0];
+  return first?.type === 'heading' && first.depth <= 2 ? plainText(first).trim() : '';
 }
 
 function sourceOffset(node: { position?: { start?: { offset?: number }; end?: { offset?: number } } }, edge: 'start' | 'end', slug: string): number {
@@ -326,6 +333,14 @@ async function renderSegment(source: string, options: MarkdownOptions, section: 
     .use(rehypeAutolinkHeadings, { behavior: 'wrap' })
     .use(rehypeSanitize, markdownSchema)
     .use(resolveSanitizedFragments(options));
+  if (options.noteHeading) processor.use(() => (tree: HastRoot) => {
+    // Keep sanitized IDs and local links intact while nesting each note below the page H1.
+    visit(tree, 'element', node => {
+      if (!/^h[1-6]$/.test(node.tagName)) return;
+      if (options.noteHeading === 'authored' && node === tree.children[0]) node.tagName = 'h2';
+      else node.tagName = `h${Math.min(6, Math.max(3, Number(node.tagName[1]) + 1))}`;
+    });
+  });
   if (publication) processor.use(publicationPresentation(publication.options, publication.figures, section));
   else if (options.slug === 'data-and-methods') processor.use(methodsDisclosures);
   const result = await processor.use(externalLabels).use(rehypeStringify).process(source);

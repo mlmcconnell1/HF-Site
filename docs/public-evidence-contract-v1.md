@@ -46,14 +46,22 @@ order or filenames.
 
 ## Backing Notes shared with HF-Analysis
 
-The HHP-Lab publication source maps one `backing_notes` entry to each cited
-result finding. It has `finding`, stable `note_id`, relative Markdown `path`,
+The HHP-Lab publication source can map several ordered `backing_notes` entries
+to the same cited result. Each has `finding`, stable `note_id`, relative Markdown `path`,
 and positive note `revision`. The note revision is independent of investigation
 revisions. `investigations` is an ordered list of exact `id@revision` strings.
 Each list item has exactly one corresponding `investigation_records` entry in
-the same order. Those records pin method, software versions, hashed replay
+the same order. Full records pin method, software versions, hashed replay
 inputs, and either bundle result references or public evidence attachments.
 The publisher preserves investigation order and does not merge versions.
+
+A short account of abandoned work can instead carry one record with only
+`kind: preliminary`, `id`, `revision` and `method`. It has no attachments.
+The authored text explains what was tried and how it bears on the answer.
+Use the opening heading for the investigation question or title. On pages
+with multiple notes, the finding and site evidence records link directly to
+`/backing-notes/<slug>/#note-<note_id>-<revision>`. Single-note links retain
+the page URL. These links describe the current verified snapshot.
 
 The package stores the note at
 `backing-notes/<note_id>/r<revision>.md` and a JSON record alongside it. That

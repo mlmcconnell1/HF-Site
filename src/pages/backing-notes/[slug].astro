@@ -16,7 +16,7 @@ export async function getStaticPaths() {
   })).map((record: PackageRecord) => [record.slug, record]));
   return findings.flatMap((finding) => {
     const record = packages.get(finding.data.slug);
-    if (!record || finding.data.status !== 'active' || finding.data.distribution_status === 'private') return [];
+    if (!record || finding.data.status !== 'active' || finding.data.distribution_status === 'private' || record.provenance.bundle?.distribution_status === 'private') return [];
     const notes = activePublicBackingNotes(record.provenance.backing_notes, finding.data.status, finding.data.distribution_status);
     return notes.length ? [{ params: { slug: finding.data.slug }, props: { finding, record, notes } }] : [];
   });
@@ -28,7 +28,7 @@ const { finding, record, notes } = Astro.props as {
   notes: BackingNoteRecord[];
 };
 const data = finding.data;
-if (data.status !== 'active' || data.distribution_status === 'private') throw new Error('Backing notes require an active public finding.');
+if (data.status !== 'active' || data.distribution_status === 'private' || record.provenance.bundle?.distribution_status === 'private') throw new Error('Backing notes require an active public finding and public provenance bundle.');
 const claims = new Map(data.findings.map(item => [item.id, item.claim]));
 const renderedNotes = await Promise.all(notes.map(async (note, noteIndex) => ({
   note,
@@ -40,34 +40,41 @@ const renderedNotes = await Promise.all(notes.map(async (note, noteIndex) => ({
 <Base title={`Backing notes: ${data.question} | HHP-Lab Findings`} description={`Versioned investigation notes supporting ${data.question}`}>
   <article class="finding-article backing-notes-page" data-pagefind-body>
     <p class="eyebrow">Backing notes · verified publication record</p>
-    <h1>Backing notes for {data.question}</h1>
+    <h1>{data.question}</h1>
     <p><a href={`/findings/${data.slug}/`}>Return to the finding</a></p>
     <p>Use these notes to check the claims against the evidence for this release. <a href={`/findings/${data.slug}/evidence.json`}>View the evidence record (JSON)</a></p>
 
-    <nav aria-label="Backing note contents">
+    <nav id="backing-notes-contents" aria-label="Backing note contents" tabindex="-1">
       <h2>Contents</h2>
       <ol>{renderedNotes.map(({ note, rendered }) => <li>
-        <a href={`#note-${note.note_id}-${note.revision}`}>{note.note_id}, revision {note.revision}</a>
-        <ul>{rendered.investigations.map(({id, revision}) => <li><a href={`#investigation-${note.note_id}-r${note.revision}-${id}-r${revision}`}>{id}, revision {revision}</a></li>)}</ul>
+        <a href={`#note-${note.note_id}-${note.revision}`}>{rendered.title} · revision {note.revision}</a>
       </li>)}</ol>
     </nav>
 
     {renderedNotes.map(({ note, rendered, noteIndex }) => (
-      <section class="backing-note" id={`note-${note.note_id}-${note.revision}`} aria-labelledby={`heading-${note.note_id}-${note.revision}-${noteIndex}`}>
-        <h2 id={`heading-${note.note_id}-${note.revision}-${noteIndex}`}>{note.note_id} · revision {note.revision}</h2>
-        <p><strong>Claim under review</strong> · {claims.get(note.finding)} (<code>{note.finding}</code>)</p>
+      <section class="backing-note" id={`note-${note.note_id}-${note.revision}`} aria-label={rendered.title} tabindex="-1">
+        <p class="eyebrow"><a aria-label={`${rendered.title} · Revision ${note.revision}`} href={`#note-${note.note_id}-${note.revision}`}>Revision {note.revision}</a></p>
+        {!rendered.hasTitleHeading && <h2>{rendered.title}</h2>}
         <div class="editorial-copy" set:html={rendered.html} />
-        <section aria-labelledby={`investigations-${noteIndex}`}>
-          <h3 id={`investigations-${noteIndex}`}>Pinned investigation records</h3>
+        <p><strong>Claim under review</strong> · {claims.get(note.finding)}</p>
+        {rendered.investigations.length > 0 && <section aria-labelledby={`investigations-${noteIndex}`}>
+          <h3 id={`investigations-${noteIndex}`}>{rendered.investigations[0]?.kind === 'preliminary' ? 'Preliminary check' : 'Investigation records'}</h3>
           {rendered.investigations.map((investigation) => (
             <section class="investigation-record" id={`investigation-${note.note_id}-r${note.revision}-${investigation.id}-r${investigation.revision}`}>
-              <h4>{investigation.id}@{investigation.revision}</h4>
-              <p><strong>Method:</strong> {investigation.method}</p>
-              <h5>Software</h5>
-              <dl>{Object.entries(investigation.software).map(([name, version]) => <><dt>{name}</dt><dd>{version}</dd></>)}</dl>
-              <h5>Replay inputs</h5>
-              <ul>{investigation.replay_inputs.map((input) => <li><code>{input.reference}</code> · SHA-256 <code>{input.sha256}</code></li>)}</ul>
-              {investigation.results.length > 0 && <>
+              <h4>{investigation.method}</h4>
+              {renderedNotes.filter(other => other.note !== note && other.note.investigations.includes(`${investigation.id}@${investigation.revision}`)).map(other => (
+                <p class="shared-reference">Also used in <a href={`#note-${other.note.note_id}-${other.note.revision}`}>{other.rendered.title}</a></p>
+              ))}
+              <p><a href={`#investigation-${note.note_id}-r${note.revision}-${investigation.id}-r${investigation.revision}`}>{investigation.id}, revision {investigation.revision}</a></p>
+              {investigation.kind !== 'preliminary' && Object.keys(investigation.software).length > 0 && <>
+                <h5>Software</h5>
+                <dl>{Object.entries(investigation.software).map(([name, version]) => <><dt>{name}</dt><dd>{version}</dd></>)}</dl>
+              </>}
+              {investigation.kind !== 'preliminary' && investigation.replay_inputs.length > 0 && <>
+                <h5>Replay inputs</h5>
+                <ul>{investigation.replay_inputs.map((input) => <li><code>{input.reference}</code> · SHA-256 <code>{input.sha256}</code></li>)}</ul>
+              </>}
+              {investigation.kind !== 'preliminary' && investigation.results.length > 0 && <>
                 <h5>Pinned result rows</h5>
                 <div class="table-scroll"><table><thead><tr><th scope="col">Field</th><th scope="col">Pinned value</th></tr></thead><tbody>
                   {investigation.results.map((result) => <>
@@ -78,9 +85,12 @@ const renderedNotes = await Promise.all(notes.map(async (note, noteIndex) => ({
               </>}
             </section>
           ))}
-        </section>
-        <h3>Public attachments</h3>
-        <ul>{rendered.attachments.map((asset) => <li><a href={asset.url}>{asset.name}</a></li>)}</ul>
+        </section>}
+        {rendered.attachments.length > 0 && <section aria-labelledby={`attachments-${noteIndex}`}>
+          <h3 id={`attachments-${noteIndex}`}>Verified attachments</h3>
+          <ul>{rendered.attachments.map((asset) => <li><a href={asset.url}>{asset.name}</a></li>)}</ul>
+        </section>}
+        <p><a href="#backing-notes-contents">Back to contents</a> · <a href={`/findings/${data.slug}/`}>Return to the finding</a></p>
       </section>
     ))}
     <section class="backing-note-history" aria-labelledby="backing-note-history-title">
@@ -92,6 +102,8 @@ const renderedNotes = await Promise.all(notes.map(async (note, noteIndex) => ({
 
 <style>
   .backing-notes-page { max-width: 76rem; overflow-wrap: anywhere; }
+  #backing-notes-contents li + li { margin-block-start: .7rem; }
+  .backing-note { border-block-start: 1px solid var(--rule); padding-block-start: 1rem; }
   .backing-notes-page :global(code) { white-space: pre-wrap; overflow-wrap: anywhere; }
   .editorial-copy :global(table) { width: 100%; border-collapse: collapse; }
   .editorial-copy :global(:is(th, td)) { padding: .4rem; border: 1px solid var(--rule); }
