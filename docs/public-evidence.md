@@ -71,7 +71,49 @@ pilot and implementation issues below track gaps in automation.
 
 ## Shelter evidence inventory decision
 
-**Neither candidate is cleared for redistribution as of December 20, 2026.**
+### December 31 annual review
+
+**Withhold all 107 entries.** Only the annual same-year finding is under
+active review in `q36.1`. The earlier previews and other findings remain
+withheld. The private inventory covers 66 finding files, six downloads and
+35 regular archive members. All six downloads match the earlier handoff.
+Across the inventory, 45 files are unchanged, 19 citation indexes moved
+without changing bytes, 41 files are new and two changed in place.
+
+All 37 tables passed the mapped audit, including the 20 citation indexes.
+We separately checked all 62 references against their pinned records.
+The audit recognizes all 13 source credits, but only one note and its
+index appear in the credit mapping. HHP-Lab must trace the other 19
+notes and indexes through their replay inputs (`coclab-09pkv`).
+
+Local replay reproduced the six interval comparisons and the signed
+supplement chart from prepared inputs. It does not reconstruct the raw
+sources, the geography or every analysis discussed in the notes.
+
+Three steps remain before deposit.
+
+1. HF-Publish (`hfpub-8b0`) must reconcile the earlier source inventory
+   with this handoff, resolve 13 credit vintages and two source links,
+   and document how the geography and control discrepancies affect the
+   results. Review rights for the combined files. All 902 sample rows
+   join to the panel, and the scaled bed changes recover whole-bed changes.
+2. Apply the `hfpub-t47` corrections and review all 20 notes.
+   Include the boundary and access-date disclosures described below,
+   explain replay limits and
+   verify reader setup. Select six versioned destinations to replace the
+   local links. Regenerate the reviewed handoff through `hfa-kdk`.
+3. Compare the regenerated files, members and proposed destinations with
+   local hashes. Recheck changed content, credits, terms and combined
+   disclosures. Record the exact cleared list and run the final site
+   checks against the reviewed plan. No assumed permissions were identified
+   in this draft. Reassess if any final use requires an assumption.
+
+Deposit requires separate authorization. Anonymous retrieval and replay
+from the public routes remain part of `q36.5`.
+
+### December 20 preview inventories
+
+Neither candidate was cleared for redistribution on December 20, 2026.
 The three-finding preview matched the reviewed design input byte for byte.
 See the [replay review](shelter-replay-review.md) for the separate two-finding
 preview and its relationship to the three-finding release.
