@@ -58,6 +58,14 @@ See **From question to research preview** and **Editorial staging and
 release** in `~/Source/HF-Publish/RELEASE-WORKFLOW.md`. The [package
 contract](docs/results-publication-spec.md) defines accepted inputs.
 
+The isolated research preview uses the exact download URLs in the
+HF-Analysis collection, including version identifiers and query strings.
+Each candidate must map its bundle and narrative downloads to its own
+verified evidence files. An accompanying `evidence-map.json` must agree
+with the collection. The preview serves those files locally and rewrites
+the HTML links and discovery JSON bundle URLs without contacting the
+archive. Public download verification remains a separate release check.
+
 ## Commands
 
 - `pnpm dev` selects real packages when `content/findings/*/index.md` exists; otherwise it uses fixtures.

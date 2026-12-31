@@ -6,6 +6,7 @@ import { basename, extname, join, resolve, sep } from 'node:path';
 import { once } from 'node:events';
 import os from 'node:os';
 import { parse } from 'yaml';
+import { validatePublicUrl } from './lib/public-download.mjs';
 
 export const roles = {
   research: { port: 4321, marker: 'collection.json', label: 'Research draft preview' },
@@ -13,6 +14,32 @@ export const roles = {
 };
 const sha = (data) => createHash('sha256').update(data).digest('hex');
 const safeRelative = (name) => typeof name === 'string' && name.length > 0 && !name.startsWith('/') && !name.includes('\\') && !name.split('/').some((part) => !part || part === '.' || part === '..');
+
+function evidenceUrlPath(value) {
+  try {
+    // Inspect the literal path before URL parsing can collapse traversal segments.
+    const match = /^https?:\/\/((?:[A-Za-z0-9_.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]+)?)\/([A-Za-z0-9_.@/-]+)(?:\?.*)?$/.exec(value);
+    if (!match || !safeRelative(match[2]) || /[\s\\#\x00-\x1f\x7f]/.test(value)) throw new Error('unsafe path');
+    const url = new URL(value);
+    if (url.port === '0') throw new Error('unsafe port');
+    if (!match[2].startsWith('evidence/')) validatePublicUrl(url);
+    return match[2];
+  } catch {
+    throw new Error(`Unsafe research evidence URL: ${value}`);
+  }
+}
+
+// Match HF-Analysis's evidence_routes without treating ordinary citations as downloads.
+function downloadUrls(markdown, bundleUrl, routes) {
+  const urls = new Set([bundleUrl]);
+  for (const [link] of markdown.matchAll(/https?:\/\/[^\s)<>"]+/g)) {
+    const path = new URL(link).pathname;
+    if (Object.hasOwn(routes, link) || path.startsWith('/evidence/') || /^\/records\/[^/]+\/files\//.test(path)) {
+      urls.add(link);
+    }
+  }
+  return urls;
+}
 
 async function inventory(root) {
   if (!(await lstat(root)).isDirectory()) throw new Error(`Expected real directory: ${root}`);
@@ -50,10 +77,20 @@ async function readMarker(role, input) {
 
 export async function identifySource(role, input) {
   const { root, staged, markerPath, markerBytes } = await readMarker(role, input);
-  if (!staged && (await readdir(root)).includes(role === 'publication' ? roles.research.marker : roles.publication.marker)) {
+  const entries = staged ? [] : await readdir(root);
+  if (entries.includes(role === 'publication' ? roles.research.marker : roles.publication.marker)) {
     throw new Error('Ambiguous preview source');
   }
   const marker = JSON.parse(markerBytes);
+  if (role === 'research' && entries.includes('evidence-map.json')) {
+    // HF-Analysis exports this same mapping alongside the collection marker.
+    const mapPath = join(root, 'evidence-map.json');
+    if (!(await lstat(mapPath)).isFile()) throw new Error('Expected a regular evidence-map.json');
+    const map = JSON.parse(await readFile(mapPath, 'utf8'));
+    if (JSON.stringify(canonical(map)) !== JSON.stringify(canonical(marker.routes))) {
+      throw new Error('Research evidence-map.json conflicts with collection routes');
+    }
+  }
   if (staged) {
     const { plan_sha256, release_id, ...core } = marker;
     if (sha(JSON.stringify(canonical(core)) + '\n') !== plan_sha256 || !core.sources?.evidence_present
@@ -96,7 +133,16 @@ export async function identifySource(role, input) {
     if (Object.keys(expected).length !== Object.keys(findings).length + Object.keys(evidence).length + Object.keys(inputRecords).length) throw new Error('Research inventory has extra or missing records');
     for (const [name, digest] of Object.entries(inputRecords)) if (expected[`inputs/${name}`] !== digest) throw new Error(`Research input inventory mismatch: ${name}`);
     const referenced = new Set();
+    if (!marker.routes || typeof marker.routes !== 'object' || Array.isArray(marker.routes)) throw new Error('Invalid research evidence map');
+    for (const [url, local] of Object.entries(marker.routes)) {
+      const urlPath = evidenceUrlPath(url);
+      if (typeof local !== 'string' || !safeRelative(local) || !/^[A-Za-z0-9_.@/-]+$/.test(local)
+        || !local.startsWith('evidence/') || !Object.hasOwn(evidence, local.slice(9))
+        || basename(urlPath) !== basename(local)
+        || (urlPath.startsWith('evidence/') && urlPath !== local)) throw new Error(`Invalid research evidence route: ${url}`);
+    }
     for (const candidate of candidates) {
+      if (!candidate || typeof candidate.slug !== 'string') throw new Error('Invalid research candidate');
       const provenance = JSON.parse(await readFile(join(findingsRoot, candidate.slug, 'provenance.json')));
       const { bundle } = provenance;
       const entry = index.findings.find(item => item.slug === candidate.slug);
@@ -117,18 +163,41 @@ export async function identifySource(role, input) {
         }
         continue;
       }
-      if (!bundle || !candidate.run_id || candidate.run_id !== bundle.run_id || !candidate.manifest_sha256
-        || candidate.manifest_sha256 !== bundle.manifest_sha256 || !candidate.urls?.includes(bundle.public_url)
-        || !Array.isArray(candidate.evidence) || candidate.urls.some(url => !candidate.evidence.includes(marker.routes?.[url]))) {
+      if (!bundle || !candidate.run_id || candidate.run_id !== bundle.run_id || !/^[a-f0-9]{64}$/.test(candidate.manifest_sha256 ?? '')
+        || candidate.manifest_sha256 !== bundle.manifest_sha256
+        || !Array.isArray(candidate.urls) || !candidate.urls.every(url => typeof url === 'string')
+        || !Array.isArray(candidate.evidence) || new Set(candidate.evidence).size !== candidate.evidence.length) {
         throw new Error(`Research candidate identity or route mismatch: ${candidate.slug}`);
       }
-      for (const path of candidate.evidence) referenced.add(path);
+      const input = candidate.slug + '/narrative.md';
+      const sources = [join(findingsRoot, candidate.slug, 'index.md')];
+      if (Object.hasOwn(inputRecords, input)) sources.push(join(root, 'inputs', input));
+      const candidateUrlSet = new Set(candidate.urls);
+      for (const source of sources) {
+        const expectedUrls = downloadUrls(await readFile(source, 'utf8'), bundle.public_url, marker.routes);
+        if (candidateUrlSet.size !== expectedUrls.size || !candidateUrlSet.isSubsetOf(expectedUrls)) {
+          throw new Error(`Research candidate narrative route mismatch: ${candidate.slug}`);
+        }
+      }
+      const remaining = new Set(candidate.evidence);
+      for (const url of candidateUrlSet) {
+        const local = marker.routes[url];
+        if (typeof local !== 'string' || !remaining.delete(local)) throw new Error(`Research candidate route is missing or misbound: ${url}`);
+        // Legacy collections listed every occurrence of a local link.
+        if (candidateUrlSet.size !== candidate.urls.length && evidenceUrlPath(url) !== local) {
+          throw new Error(`Repeated research URL in mapped handoff: ${candidate.slug}`);
+        }
+        routes[url] = '/' + local;
+        referenced.add(local);
+      }
+      if (remaining.size) throw new Error(`Research candidate evidence map is incomplete: ${candidate.slug}`);
+      const bundlePath = marker.routes[bundle.public_url];
+      if (candidate.evidence.filter(path => basename(path) === basename(bundlePath)).length !== 1) {
+        throw new Error(`Research candidate bundle filename is ambiguous: ${candidate.slug}`);
+      }
     }
     if (referenced.size !== Object.keys(evidence).length || Object.keys(evidence).some(name => !referenced.has('evidence/' + name))) throw new Error('Research evidence membership mismatch');
-    for (const [url, local] of Object.entries(marker.routes ?? {})) {
-      if (!/^https?:\/\//.test(url) || !referenced.has(local) || new URL(url).pathname !== '/' + local) throw new Error(`Research evidence route is missing from verified evidence: ${url}`);
-      routes[url] = `/${local}`;
-    }
+    if (Object.keys(marker.routes).length !== Object.keys(routes).length) throw new Error('Research evidence map has unreviewed routes');
   } else {
     if (marker.workflow_version !== '1' || (!staged && marker.release_format_version !== 1)
       || !/^[a-f0-9]{64}$/.test(marker.plan_sha256) || marker.release_id !== 'r-' + marker.plan_sha256.slice(0, 20)
@@ -211,30 +280,37 @@ export async function buildSnapshot(role, input, stateRoot, repoRoot) {
     PUBLIC_SITE_ORIGIN: `http://127.0.0.1:${roles[role].port}`,
     HF_SITE_ATLAS_DIR: '', HF_SITE_ATLAS_AVAILABLE: '', HF_SITE_ATLAS_AREAS: '',
   });
-  for (const file of Object.keys(await inventory(join(checkout, 'dist')))) {
-    const path = join(checkout, 'dist', file);
+  const dist = join(checkout, 'dist');
+  await rewritePreviewLinks(dist, source.routes);
+  const { markerBytes: markerAgain } = await readMarker(role, input);
+  if (!markerAgain.equals(source.markerBytes)) throw new Error(`${role} marker changed during build; refusing refresh`);
+  return { roleRoot, attempt, version: sha(markerAgain), dist, port: roles[role].port };
+}
+
+export async function rewritePreviewLinks(dist, routes) {
+  const links = new Map(Object.entries(routes).map(([url, local]) =>
+    [url, local.split('/').map(encodeURIComponent).join('/')]));
+  for (const file of Object.keys(await inventory(dist))) {
+    const path = join(dist, file);
     if (file === 'evidence.json' || /^findings\/[a-z0-9-]+\/evidence\.json$/.test(file)) {
       const doc = JSON.parse(await readFile(path, 'utf8'));
       for (const record of doc.records ?? [doc]) {
         const release = record.evidence?.release;
-        const local = source.routes[release?.bundle_url];
-        if (local) release.bundle_url = local.split('/').map(encodeURIComponent).join('/');
+        const local = links.get(release?.bundle_url);
+        if (local) release.bundle_url = local;
       }
       await writeFile(path, JSON.stringify(doc));
       continue;
     }
     if (!file.endsWith('.html') || file.startsWith('evidence/')) continue;
-    let html = await readFile(path, 'utf8');
-    for (const [url, local] of Object.entries(source.routes)) {
-      const href = url.replaceAll('&', '&amp;');
-      const path = local.split('/').map(encodeURIComponent).join('/');
-      html = html.replaceAll(`href="${href}"`, () => `href="${path}"`);
-    }
-    await writeFile(path, html);
+    const html = await readFile(path, 'utf8');
+    // Astro and rehype escape query separators differently. Keep the URL itself exact.
+    const rewritten = html.replace(/(\s)href="(https?:\/\/[^"]+)"/g, (attribute, space, href) => {
+      const local = links.get(href.replace(/&(?:amp|#x26|#38);/g, '&'));
+      return local ? `${space}href="${local}"` : attribute;
+    });
+    if (rewritten !== html) await writeFile(path, rewritten);
   }
-  const { markerBytes: markerAgain } = await readMarker(role, input);
-  if (!markerAgain.equals(source.markerBytes)) throw new Error(`${role} marker changed during build; refusing refresh`);
-  return { roleRoot, attempt, version: sha(markerAgain), dist: join(checkout, 'dist'), port: roles[role].port };
 }
 
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.csv': 'text/csv' };
