@@ -166,6 +166,18 @@
             "placement": "source_list",
             "artifacts": [
               {
+                "id": "backing-notes/annual-change/assets/annual-estimates.csv",
+                "path": "backing-notes/annual-change/assets/annual-estimates.csv"
+              },
+              {
+                "id": "backing-notes/annual-change/r1.md",
+                "path": "backing-notes/annual-change/r1.md"
+              },
+              {
+                "id": "backing-notes/annual-sensitivity/r1.md",
+                "path": "backing-notes/annual-sensitivity/r1.md"
+              },
+              {
                 "id": "data/fixture-mixed-coefficients.csv",
                 "path": "data/fixture-mixed-coefficients.csv"
               },
@@ -250,9 +262,9 @@
     "data/fixture-mixed-variants.csv": "5b2856c7839a23ada32f5842dbf2e9c966a48e9b3cd7002f3dec5abd02f3c49a",
     "backing-notes/annual-change/assets/annual-estimates.csv": "00e78db8f7fb52bc024a6d5188d2695384fcf0baf05e3c184a3d800f317bc804",
     "backing-notes/annual-change/r1.md": "53c58e358d8be0bfb885932def9fc5ff3d575bf371e186b1d4c589cd80031a3e",
-    "backing-notes/annual-change/r1.json": "373167f37c4785e6340e3ea9c131506fd9c7035b4275f28e9f28315bbc95f80c",
+    "backing-notes/annual-change/r1.json": "c2e4b7cb654e1c809693a810257f888d0db8beb4fef99d482a6882e3fe6d3c5f",
     "backing-notes/annual-sensitivity/r1.md": "f6ca6b685065bcc8e73e4af08cea4a8191422e1119516a8baf9e476526c6afbe",
-    "backing-notes/annual-sensitivity/r1.json": "a13d0938582e653b85e226e66bb6567383e2a5bfdb081f115021378d2f261d0c",
+    "backing-notes/annual-sensitivity/r1.json": "4d6ae9fbe420471fb6a6624c550fbc36fa44b6d9801a291ab07926f7b95a2fd7",
     "backing-notes/turnstile-followup/r1.md": "f9bdb35e818db39dc45913863aa767781dc569e5eed300186b190379a88c737f",
     "backing-notes/turnstile-followup/r1.json": "a142693f8b93d4bfe81364a7b5d06bd84cbfba532887154f65dd4f203d3d88a1"
   },
@@ -269,7 +281,7 @@
           "evidence": [],
           "replay_inputs": [
             {
-              "reference": "inputs/annual-shelter.csv",
+              "reference": "results/regression_fit.parquet",
               "sha256": "46cff8461a47a419415025344bcc9a7f93e4997bb3b6c9fdf19e53788d9fc0a8"
             }
           ],
@@ -285,7 +297,7 @@
                 "variant": "base"
               },
               "run_id": "synthetic-fixture-mixed-run-001",
-              "table": "results/regression_estimates.parquet",
+              "table": "regression_estimates",
               "variant": "base"
             }
           ],
@@ -313,7 +325,7 @@
           "evidence": [],
           "replay_inputs": [
             {
-              "reference": "inputs/annual-shelter.csv",
+              "reference": "results/regression_fit.parquet",
               "sha256": "46cff8461a47a419415025344bcc9a7f93e4997bb3b6c9fdf19e53788d9fc0a8"
             }
           ],
@@ -329,7 +341,7 @@
                 "variant": "base"
               },
               "run_id": "synthetic-fixture-mixed-run-001",
-              "table": "results/regression_estimates.parquet",
+              "table": "regression_estimates",
               "variant": "base"
             }
           ],

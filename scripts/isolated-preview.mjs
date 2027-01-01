@@ -275,6 +275,17 @@ export async function prepareSnapshot(role, input, stateRoot, repoRoot = resolve
 
 export async function buildSnapshot(role, input, stateRoot, repoRoot) {
   const { source, roleRoot, attempt, checkout, target } = await prepareSnapshot(role, input, stateRoot, repoRoot);
+  // Check the copied bundle before rendering. A preview has no frozen release plan.
+  for (const name of Object.keys(source.findings)) {
+    if (!/^[a-z0-9-]+\/provenance\.json$/.test(name)) continue;
+    const file = join(target, name);
+    const provenance = JSON.parse(await readFile(file, 'utf8'));
+    if (!provenance.backing_notes?.some(note => note.investigation_records.some(item => item.replay_inputs?.length))) continue;
+    const archive = source.routes[provenance.bundle.public_url];
+    if (!archive) throw new Error(`Missing replay bundle for ${name}`);
+    await run('python3', ['-B', 'scripts/verify-release-terms.py', '--preview-replay', file,
+      join(checkout, 'public', archive)], checkout, process.env);
+  }
   await run(process.execPath, ['scripts/build.mjs', '--isolated-preview'], checkout, {
     ...process.env, FINDINGS_SOURCE: 'content', FINDINGS_DIR: target, HF_SITE_PREVIEW_ROLE: role,
     PUBLIC_SITE_ORIGIN: `http://127.0.0.1:${roles[role].port}`,

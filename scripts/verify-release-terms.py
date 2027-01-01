@@ -142,12 +142,16 @@ def is_table(path):
     return PurePosixPath(path).suffix.lower() in (".csv", ".parquet")
 
 
-def check_archive(path, expected, tables):
+def check_archive(path, expected, tables, packages=()):
     """Read members without extraction. Use the table layout of the expanded package audit."""
     seen = set()
     files = set()
     manifests = []
     permissions = {}
+    replays = [replay for package in packages for note in package.get("backing_notes", [])
+               for investigation in note["investigation_records"]
+               for replay in investigation.get("replay_inputs", [])]
+    member_hashes = {}
     with tarfile.open(path, "r|gz") as archive:
         for item in archive:
             name = PurePosixPath(item.name)
@@ -162,20 +166,30 @@ def check_archive(path, expected, tables):
                 require(item.size <= 32 * 1024 * 1024, f"{path.name} oversized metadata")
                 with archive.extractfile(item) as stream:
                     data = stream.read()
+                member_hashes[name] = hashlib.sha256(data).hexdigest()
                 if name.name == "manifest.json":
-                    manifests.append(hashlib.sha256(data).hexdigest())
+                    manifests.append(member_hashes[name])
                     manifest = json.loads(data)
                     parent = name.parent
                 else:
                     permissions[name] = data
-            elif is_table(item.name):
+            elif replays or is_table(item.name):
                 with archive.extractfile(item) as stream:
-                    sha = hashlib.file_digest(stream, "sha256").hexdigest()
+                    member_hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+            if is_table(item.name):
                 key = f"expanded/{item.name}"
                 require(key not in tables, f"{path.name} ambiguous audited path {key}")
-                tables[key] = sha
+                tables[key] = member_hashes[name]
             reject_other_archive(item.name)
     require(manifests == [expected], f"{path.name} manifest SHA-256 differs from provenance")
+    if replays:
+        records = unique_path_map(path.name, manifest["files"], "manifest file")
+        for replay in replays:
+            ref = replay["reference"]
+            require(isinstance(ref, str) and ref and not ref.startswith("/") and ".." not in ref.split("/")
+                    and PurePosixPath(ref).as_posix() == ref and digest(replay.get("sha256"))
+                    and records.get(ref, {}).get("sha256") == replay["sha256"] == member_hashes.get(parent / ref),
+                    f"{path.name} replay input differs from bundle manifest or bytes: {ref}")
     records = [entry for entry in manifest["files"] if entry["path"] == "permissions.json"]
     require(len(records) == 1 and set(permissions) == {parent / "permissions.json"},
             f"{path.name} missing or ambiguous permissions")
@@ -580,7 +594,7 @@ def verify(snapshot, release, reports):
                 f"{key} file inventory differs from plan.json")
     annual_downloads = check_annual_downloads(files, evidence)
     archives = {}
-    archive_decisions = {}
+    archive_packages = {}
     assumptions_by_path = {}
     all_assumed = {}
     artifact_uses = {}
@@ -631,14 +645,15 @@ def verify(snapshot, release, reports):
         candidates = [name for name in files if PurePosixPath(name).name == basename]
         require(len(candidates) == 1, f"{slug} missing or ambiguous evidence archive {basename}")
         name = candidates[0]
-        archive_decisions.setdefault(name, []).append(decisions)
+        archive_packages.setdefault(name, []).append(provenance)
         require(archives.setdefault(name, bundle["manifest_sha256"]) == bundle["manifest_sha256"],
                 f"{slug} inconsistent manifest for {name}")
     for name in files:
         if name in archives:
-            permissions = check_archive(evidence / name, archives[name], tables)
-            for decisions in archive_decisions[name]:
-                check_use_decisions(permissions, decisions)
+            packages = archive_packages[name]
+            permissions = check_archive(evidence / name, archives[name], tables, packages)
+            for package in packages:
+                check_use_decisions(permissions, package["permission_decisions"])
         elif name not in annual_downloads:
             reject_other_archive(name)
     if annual_downloads:
@@ -650,6 +665,11 @@ def verify(snapshot, release, reports):
 
 if __name__ == "__main__":
     try:
-        verify(*(Path(arg) for arg in sys.argv[1:]))
+        if sys.argv[1:2] == ["--preview-replay"]:
+            provenance = load(Path(sys.argv[2]))
+            permissions = check_archive(Path(sys.argv[3]), provenance["bundle"]["manifest_sha256"], {}, [provenance])
+            check_use_decisions(permissions, provenance["permission_decisions"])
+        else:
+            verify(*(Path(arg) for arg in sys.argv[1:]))
     except (OSError, ValueError, AttributeError, TypeError, KeyError, tarfile.TarError, EOFError) as error:
         sys.exit(f"Release terms verification failed: {error}")

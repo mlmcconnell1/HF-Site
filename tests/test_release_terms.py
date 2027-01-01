@@ -44,6 +44,14 @@ def synthetic(case="pass", setup=None, bundle_name="results.tar.gz"):
     split = case.startswith("assumed split")
     source_id = "synthetic/example"
     members = [("sample.csv", table)]
+    if case.startswith("replay "):
+        data = b'{"synthetic":true}'
+        replay = {"reference": "findings.json", "sha256": sha(data)}
+        provenance["backing_notes"] = [{"investigation_records": [{"replay_inputs": [replay]}]}]
+        if case == "replay stale pin":
+            replay["sha256"] = sha(b"older")
+        if case != "replay missing":
+            members.append(("findings.json", data))
     forest = case == "forest" or case.startswith("forest ")
     forest_columns = [
         "label", "sample", "model", "scope", "selection", "drop", "observations", "clusters",
@@ -163,6 +171,9 @@ def synthetic(case="pass", setup=None, bundle_name="results.tar.gz"):
         "files": [{"path": name, "bytes": len(data), "sha256": sha(data)} for name, data in members],
     }).encode()
     archive = evidence / bundle_name
+    if case == "replay changed bytes":
+        members = [(name, b'{"synthetic":null}' if name == "findings.json" else data)
+                   for name, data in members]
     with tarfile.open(archive, "x:gz") as stream:
         for name, data in [("manifest.json", manifest), *members,
                            ("manifest.sha256", f"{sha(manifest)}  manifest.json\n".encode())]:
@@ -309,6 +320,26 @@ def synthetic(case="pass", setup=None, bundle_name="results.tar.gz"):
 
 
 class ReleaseTerms(unittest.TestCase):
+    def test_replay_pins_match_manifest_and_archived_bytes_in_preview_and_release(self):
+        script = ROOT / "scripts/verify-release-terms.py"
+        verify = runpy.run_path(str(script))["verify"]
+        for case in ("replay valid", "replay stale pin", "replay missing", "replay changed bytes"):
+            with self.subTest(case=case):
+                env = synthetic(case)
+                site = Path(env["FINDINGS_DIR"])
+                reports = Path(env["HF_SITE_AUDIT_DIR"])
+                preview = subprocess.run(["python3", "-B", str(script), "--preview-replay",
+                                          site / SLUG / "provenance.json", site.parent / "evidence/results.tar.gz"],
+                                         capture_output=True, text=True)
+                if case == "replay valid":
+                    self.assertEqual(preview.returncode, 0, preview.stderr)
+                    verify(site, site.parent, reports)
+                else:
+                    self.assertNotEqual(preview.returncode, 0)
+                    self.assertIn("replay input differs", preview.stderr)
+                    with self.assertRaisesRegex(ValueError, "replay input differs"):
+                        verify(site, site.parent, reports)
+
     def annual_release(self, case="pass"):
         """Build a pinned synthetic annual pair for the production verifier."""
         annual = b"# reviewed synthetic annual reader\n"

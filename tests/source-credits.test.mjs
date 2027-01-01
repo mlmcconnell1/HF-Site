@@ -77,6 +77,99 @@ test('rejects altered notices, missing artifact mappings and unsafe links', () =
   }
 });
 
+test('credits the exact source union of mixed result and replay investigations, including partial records', () => {
+  const mixedPaths = ['notes/mixed.md', 'notes/mixed.csv'];
+  const replayOnlyPaths = ['notes/replay-only.md', 'notes/replay-only.csv'];
+  const ids = ['agency/replay', 'agency/result'];
+  const pathsBySource = {
+    'agency/replay': ['index.md', ...mixedPaths, ...replayOnlyPaths],
+    'agency/result': ['index.md', 'data/regression-fit.csv', 'data/regression-estimates.csv', ...mixedPaths],
+  };
+  const sources = ids.map((source_id) => source({ source_id,
+    artifacts: pathsBySource[source_id].map((path) => ({ id: path, path })) }));
+  const replayHash = 'c'.repeat(64);
+  const decisions = [
+    { path: 'results/regression_fit.parquet', sources: { 'agency/result': { aggregate: 'allowed', row_level: 'allowed' } } },
+    { path: 'results/regression_estimates.parquet', sources: { 'agency/result': { aggregate: 'allowed', row_level: 'allowed' } } },
+    { path: 'inputs/replay.csv', sources: { 'agency/replay': { aggregate: 'allowed', row_level: 'allowed' } } },
+    { path: 'inputs/replay-only.csv', sources: { 'agency/replay': { aggregate: 'allowed', row_level: 'allowed' } } },
+  ];
+  decisions[0].source_credits = { schema_version: 'source-credits/1', status: 'partial', sources, warnings: ['agency/replay has no version or vintage', 'agency/result has no version or vintage'] };
+  const data = {
+    artifacts: [
+      { path: 'data/regression-fit.csv', source_table: 'results/regression_fit.parquet' },
+      { path: 'data/regression-estimates.csv', source_table: 'results/regression_estimates.parquet' },
+    ],
+    asset_sha256: Object.fromEntries(['index.md', 'data/regression-fit.csv', 'data/regression-estimates.csv', ...mixedPaths, ...replayOnlyPaths].map((path) => [path, 'a'.repeat(64)])),
+    permission_decisions: decisions,
+    backing_notes: [
+      { path: mixedPaths[0], assets: [mixedPaths[1]], investigation_records: [
+        { results: [{ table: 'regression_fit' }], replay_inputs: [{ reference: 'inputs/replay.csv', sha256: replayHash }] },
+        { results: [{ table: 'regression_estimates' }], replay_inputs: [] },
+      ] },
+      { path: replayOnlyPaths[0], assets: [replayOnlyPaths[1]], investigation_records: [
+        { results: [], replay_inputs: [{ reference: 'inputs/replay-only.csv', sha256: 'd'.repeat(64) }] },
+      ] },
+    ],
+  };
+  const visible = `## Dataset credits\n\n${sources.map((item) => `### ${item.source_id}\n\n${item.credit}\n\nCredit type: ${item.credit_type}.\nPlacement: ${item.placement}`).join('\n\n')}`;
+  assert.doesNotThrow(() => validateSourceCredits(data, 'finding', visible));
+
+  const missingCsv = structuredClone(data);
+  missingCsv.permission_decisions[0].source_credits.sources[0].artifacts = pathsBySource['agency/replay']
+    .filter((path) => path !== 'notes/replay-only.csv').map((path) => ({ id: path, path }));
+  assert.throws(() => validateSourceCredits(missingCsv, 'finding', visible), /artifact mappings do not match/);
+  const wrongSource = structuredClone(data);
+  wrongSource.permission_decisions[0].source_credits.sources[1].artifacts.push({ id: replayOnlyPaths[0], path: replayOnlyPaths[0] });
+  assert.throws(() => validateSourceCredits(wrongSource, 'finding', visible), /artifact mappings do not match/);
+  const duplicateDecision = structuredClone(data);
+  duplicateDecision.permission_decisions.push(structuredClone(duplicateDecision.permission_decisions[2]));
+  assert.throws(() => validateSourceCredits(duplicateDecision, 'finding', visible), /duplicate permission decisions/);
+  const conflictingHash = structuredClone(data);
+  conflictingHash.backing_notes[0].investigation_records[1].replay_inputs = [{ reference: 'inputs/replay.csv', sha256: 'e'.repeat(64) }];
+  assert.throws(() => validateSourceCredits(conflictingHash, 'finding', visible), /conflicting.*hash|conflicting.*replay/i);
+  const unknownTable = structuredClone(data);
+  unknownTable.backing_notes[0].investigation_records[1].results = [{ table: 'unknown_table' }];
+  assert.throws(() => validateSourceCredits(unknownTable, 'finding', visible), /unknown.*result table/);
+});
+
+test('rejects unrelated or duplicate note mappings and missing result or replay decisions', () => {
+  const item = source({ artifacts: [
+    { id: 'index.md', path: 'index.md' }, { id: 'data/table.csv', path: 'data/table.csv' },
+    { id: 'notes/n.md', path: 'notes/n.md' }, { id: 'notes/n.csv', path: 'notes/n.csv' },
+  ] });
+  const makeData = () => {
+    const data = structuredClone(provenance(item));
+    data.permission_decisions[0].path = 'results/regression_fit.parquet';
+    data.artifacts[0].source_table = 'results/regression_fit.parquet';
+    data.backing_notes = [{ path: 'notes/n.md', assets: ['notes/n.csv'], investigation_records: [
+      { results: [{ table: 'regression_fit' }], replay_inputs: [{ reference: 'inputs/replay.csv', sha256: 'f'.repeat(64) }] },
+    ] }];
+    data.permission_decisions.push({ path: 'inputs/replay.csv', sources: { 'agency/data': { aggregate: 'allowed', row_level: 'allowed' } } });
+    data.asset_sha256['notes/n.md'] = 'c'.repeat(64);
+    data.asset_sha256['notes/n.csv'] = 'd'.repeat(64);
+    return data;
+  };
+  const visible = markdown;
+  const data = makeData();
+  assert.doesNotThrow(() => validateSourceCredits(data, 'finding', visible));
+  const unrelated = makeData();
+  unrelated.permission_decisions[0].source_credits.sources[0].artifacts.push({ id: 'unrelated.csv', path: 'unrelated.csv' });
+  unrelated.asset_sha256['unrelated.csv'] = 'e'.repeat(64);
+  assert.throws(() => validateSourceCredits(unrelated, 'finding', visible), /artifact mappings do not match/);
+  const duplicatedNote = makeData();
+  duplicatedNote.permission_decisions[0].source_credits.sources[0].artifacts.push({ id: 'notes/n.md', path: 'notes/n.md' });
+  assert.throws(() => validateSourceCredits(duplicatedNote, 'finding', visible), /duplicate artifact mapping/);
+  const missingReplay = makeData();
+  missingReplay.permission_decisions.pop();
+  assert.throws(() => validateSourceCredits(missingReplay, 'finding', visible), /permission decision/);
+  const missingResult = makeData();
+  missingResult.permission_decisions[1].source_credits = missingResult.permission_decisions[0].source_credits;
+  delete missingResult.permission_decisions[0].source_credits;
+  missingResult.permission_decisions.shift();
+  assert.throws(() => validateSourceCredits(missingResult, 'finding', visible), /permission decision|artifact mappings do not match/);
+});
+
 test('keeps distinct credit records while deduplicating identical records across findings', () => {
   const a = { slug: 'one', title: 'One', credits: { sources: [source()] } };
   const b = { slug: 'two', title: 'Two', credits: { sources: [source()] } };

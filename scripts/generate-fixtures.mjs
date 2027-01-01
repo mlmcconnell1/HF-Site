@@ -507,12 +507,12 @@ function addMixedBackingNotes(fixture, assets) {
   const sharedInvestigation = {
     id: 'annual-shelter-panel', method: 'Synthetic annual shelter panel comparison',
     evidence: [],
-    replay_inputs: [{ reference: 'inputs/annual-shelter.csv', sha256: sha256('synthetic-annual-shelter-input') }],
+    replay_inputs: [{ reference: 'results/regression_fit.parquet', sha256: sha256('synthetic-annual-shelter-input') }],
     results: [{
       data_sha256: sha256('synthetic-annual-shelter-result'), finding: fixture.finding.id,
       manifest_sha256: fixture.bundle.manifest_sha256, recipe_id: fixture.bundle.recipe_id,
       row_selector: { analysis: 'fit', term: 'synthetic_measure', variant: 'base' },
-      run_id: fixture.bundle.run_id, table: 'results/regression_estimates.parquet', variant: 'base',
+      run_id: fixture.bundle.run_id, table: 'regression_estimates', variant: 'base',
     }],
     revision: 1, software: { simulator: '1.0' },
   };
@@ -623,7 +623,10 @@ License: Synthetic terms — https://example.org/synthetic-source-terms
         license_name: 'Synthetic terms', license_url: 'https://example.org/synthetic-source-terms',
         license_status: 'allowed', credit: 'Example Research Group. Synthetic observations, 2026 edition.',
         credit_type: 'required', modification_notice: 'Values grouped for illustration.', placement: 'source_list',
-        artifacts: [...sidecar.artifacts.map(row => row.path), 'index.md'].sort().map(path => ({ id: path, path })),
+        artifacts: [...sidecar.artifacts.map(row => row.path), 'index.md',
+          ...notes.filter(note => note.investigation_records.some(item => item.results?.length || item.replay_inputs?.length))
+            .flatMap(note => [note.path, ...note.assets]),
+        ].sort().map(path => ({ id: path, path })),
       }],
     };
   }

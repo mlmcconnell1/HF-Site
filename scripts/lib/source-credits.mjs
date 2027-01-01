@@ -4,6 +4,15 @@ const placements = new Set(['source_list', 'download_metadata', 'all_public_outp
 const zoriSourceIds = new Set(['zori', 'zillow/zori']);
 const zoriCredit = 'ZORI Data Provided by Zillow Group';
 const zoriUseNotice = 'Withhold original or reconstructable ZORI observations. Independent summaries, model results and figures require Zillow attribution.';
+// Mirror HHP-Lab's RESULT_TABLE_PATHS. A replay reference already names a bundle path.
+const resultTablePaths = new Map([
+  ['regression_estimates', 'results/regression_estimates.parquet'],
+  ['regression_fit', 'results/regression_fit.parquet'],
+  ['descriptive_stats', 'results/descriptive_stats.parquet'],
+  ['correlations', 'results/correlations.parquet'],
+  ['lagged_associations', 'results/lagged_associations.parquet'],
+]);
+const digestPattern = /^[a-f0-9]{64}$/;
 const publicFields = new Set(['source_id', 'title', 'producer', 'distributor', 'version', 'vintage', 'access_date',
   'credit', 'credit_type', 'modification_notice', 'placement', 'source_url', 'doi', 'license_url',
   'license_name', 'license_version', 'license_status', 'permission_assumption', 'use_notice']);
@@ -53,12 +62,19 @@ export function validateSourceCredits(provenance, slug, markdown) {
     fail(slug, 'invalid source-credits/1 record');
   }
   const artifacts = new Map((provenance.artifacts ?? []).map((item) => [item.path, item]));
+  const decisionsByPath = new Map();
   const expected = new Map();
   const add = (id, path) => {
     if (!expected.has(id)) expected.set(id, new Set());
     expected.get(id).add(path);
   };
   for (const decision of decisions) {
+    if (!record(decision) || typeof decision.path !== 'string' || !decision.path.trim()) {
+      fail(slug, 'malformed permission decision path');
+    }
+    if (decisionsByPath.has(decision.path)) fail(slug, `duplicate permission decisions for ${decision.path}`);
+    decisionsByPath.set(decision.path, decision);
+    if (!record(decision.sources)) fail(slug, 'permission decision sources must be an object');
     if (decision.source_uses !== undefined && (!Array.isArray(decision.source_uses) ||
         decision.source_uses.some(use => !record(use) || !Object.hasOwn(decision.sources, use.source_id) ||
           Object.keys(use).length !== 5 || use.action !== 'allow' || typeof use.assumed !== 'boolean' ||
@@ -67,15 +83,54 @@ export function validateSourceCredits(provenance, slug, markdown) {
           typeof use.policy_version !== 'string' || !use.policy_version.trim()))) {
       fail(slug, 'invalid public source use');
     }
-    for (const sourceId of Object.keys(decision?.sources ?? {})) {
+    for (const sourceId of Object.keys(decision.sources)) {
       add(sourceId, 'index.md');
       for (const artifact of provenance.artifacts ?? []) if (artifact.source_table === decision.path) add(sourceId, artifact.path);
     }
   }
-  for (const note of provenance.backing_notes ?? []) {
-    const resultPaths = new Set((note.investigation_records ?? []).flatMap((item) => (item.results ?? []).map((result) => `results/${result.table}.parquet`)));
-    for (const decision of decisions) if (resultPaths.has(decision.path)) {
-      for (const sourceId of Object.keys(decision.sources ?? {})) for (const path of [note.path, ...(note.assets ?? [])]) add(sourceId, path);
+  const backingNotes = provenance.backing_notes ?? [];
+  if (!Array.isArray(backingNotes)) fail(slug, 'backing_notes must be an array');
+  const noteOutputPaths = new Set();
+  const replayDigests = new Map();
+  for (const note of backingNotes) {
+    if (!record(note) || typeof note.path !== 'string' || !note.path.trim() || !Array.isArray(note.assets) ||
+        !note.assets.every(path => typeof path === 'string' && path.trim()) || !Array.isArray(note.investigation_records)) {
+      fail(slug, 'malformed Backing Note paths or investigations');
+    }
+    const outputs = [note.path, ...note.assets];
+    for (const path of outputs) {
+      if (noteOutputPaths.has(path)) fail(slug, `duplicate Backing Note output path ${path}`);
+      noteOutputPaths.add(path);
+    }
+    const inputPaths = new Set();
+    for (const investigation of note.investigation_records) {
+      if (!record(investigation) || !Array.isArray(investigation.results ?? []) || !Array.isArray(investigation.replay_inputs ?? [])) {
+        fail(slug, 'malformed Backing Note investigation inputs');
+      }
+      for (const result of investigation.results ?? []) {
+        if (!record(result) || typeof result.table !== 'string' || !result.table.trim()) fail(slug, 'malformed Backing Note result reference');
+        const resultPath = resultTablePaths.get(result.table);
+        if (!resultPath) fail(slug, `unknown Backing Note result table: ${result.table}`);
+        inputPaths.add(resultPath);
+      }
+      for (const replay of investigation.replay_inputs ?? []) {
+        if (!record(replay) || typeof replay.reference !== 'string' || !replay.reference.trim() ||
+            typeof replay.sha256 !== 'string' || !digestPattern.test(replay.sha256)) {
+          fail(slug, 'malformed Backing Note replay reference or digest');
+        }
+        const priorDigest = replayDigests.get(replay.reference);
+        if (priorDigest && priorDigest !== replay.sha256) fail(slug, `conflicting replay input hashes for ${replay.reference}`);
+        replayDigests.set(replay.reference, replay.sha256);
+        inputPaths.add(replay.reference);
+      }
+    }
+    for (const inputPath of inputPaths) {
+      const decision = decisionsByPath.get(inputPath);
+      if (!decision) fail(slug, `Backing Note input lacks a permission decision: ${inputPath}`);
+      if (!Object.keys(decision.sources).length) fail(slug, `Backing Note input has no contributing sources: ${inputPath}`);
+      for (const sourceId of Object.keys(decision.sources)) {
+        for (const output of outputs) add(sourceId, output);
+      }
     }
   }
   const embedded = embeddedCreditSection(markdown);

@@ -71,6 +71,21 @@ pilot and implementation issues below track gaps in automation.
 
 ## Shelter evidence inventory decision
 
+### January 1, 2027 credit verification
+
+Both new annual research previews passed the `x06` credit check. Each of
+the 13 sources maps to all 20 Backing Notes and their 20 citation CSVs.
+This resolves the mapping gap for these previews. The credit metadata
+still has partial status. The redistribution and publication holds remain
+in effect.
+
+HF-Site derives the required credits for each note and its attachments
+from the permission decisions for that note’s result tables and replay
+inputs. A preliminary account with no inputs inherits no source mappings.
+The preview and release checks also compare replay hashes with the bundle
+manifest and the archived bytes. Recheck the final handoff under `q36.1`
+before any deposit.
+
 ### December 31 annual review
 
 **Withhold all 107 entries.** Only the annual same-year finding is under
@@ -82,9 +97,9 @@ without changing bytes, 41 files are new and two changed in place.
 
 All 37 tables passed the mapped audit, including the 20 citation indexes.
 We separately checked all 62 references against their pinned records.
-The audit recognizes all 13 source credits, but only one note and its
-index appear in the credit mapping. HHP-Lab must trace the other 19
-notes and indexes through their replay inputs (`coclab-09pkv`).
+The audit recognized all 13 source credits, but only one note and its
+index appeared in that handoff’s credit mapping. HHP-Lab tracked the
+other 19 notes and indexes under `coclab-09pkv`.
 
 Local replay reproduced the six interval comparisons and the signed
 supplement chart from prepared inputs. It does not reconstruct the raw
